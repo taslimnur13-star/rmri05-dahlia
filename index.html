@@ -2089,17 +2089,21 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 
       function autoFillShift(group, idx) {
         const m = state.meds[group][idx];
-        const d = (m.dosis || "").toLowerCase();
-        const prf = "Ns.TN";
-        if (d.includes("3x") || d.includes("8 jam")) {
-          m.pagiJam = "08.00"; m.pagiParaf = prf;
-          m.soreJam = "16.00"; m.soreParaf = prf;
-          m.malamJam = "24.00"; m.malamParaf = prf;
-        } else if (d.includes("2x") || d.includes("12 jam")) {
-          m.pagiJam = "08.00"; m.pagiParaf = prf;
-          m.malamJam = "20.00"; m.malamParaf = prf;
-        } else {
-          m.pagiJam = "08.00"; m.pagiParaf = prf;
+        const d = String(m.dosis || "").toLowerCase();
+        const start = group === "ORAL" ? 7 : 9;
+        let n = 1;
+        const mh = d.match(/(\d+)\s*jam/);
+        const mx = d.match(/(\d+)\s*[x×]/);
+        if (mh && +mh[1] > 0 && +mh[1] <= 24) n = Math.max(1, Math.round(24 / +mh[1]));
+        else if (mx && +mx[1] > 0) n = Math.min(6, +mx[1]);
+        ["pagi", "siang", "sore", "malam", "extra"].forEach((k) => { m[k + "Jam"] = ""; m[k + "Paraf"] = ""; });
+        const shiftOf = (h) => (h >= 5 && h < 12 ? "pagi" : h >= 12 && h < 16 ? "siang" : h >= 16 && h < 23 ? "sore" : "malam");
+        for (let i = 0; i < n; i++) {
+          const h = Math.round(start + (i * 24) / n) % 24;
+          const txt = String(h).padStart(2, "0");
+          let k = shiftOf(h);
+          if (m[k + "Jam"] && !m.extraJam) k = "extra";
+          m[k + "Jam"] = m[k + "Jam"] ? m[k + "Jam"] + "," + txt : txt;
         }
         buildMedGroupForm(group);
         renderOverlay();
