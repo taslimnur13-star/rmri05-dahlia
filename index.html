@@ -763,6 +763,26 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 .ms-actions #ms-del{background:#fde2e6;color:#c0364b}
 .ms-actions button:disabled{opacity:.5}
 @media print{.ms-back{display:none!important}}
+.tabbar{grid-template-columns:repeat(5,1fr)}
+#view-kamar{display:none}.main.v-kamar #view-kamar{display:block}
+.main.v-kamar .workspace,.main.v-kamar .quick,.main.v-kamar .banner{display:none}
+#km-refresh{width:42px;height:42px;border-radius:50%;background:#fff;color:var(--ink);font-size:18px;padding:0;box-shadow:0 4px 14px rgba(7,51,47,.1)}
+.km-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.km-card{background:#fff;border-radius:24px;padding:14px;border:2px solid #dcebe9;display:flex;flex-direction:column;gap:10px;min-width:0}
+.km-card.full{border-color:#f6c9d0}
+.km-top{display:flex;justify-content:space-between;align-items:center;gap:6px}.km-top b{font-size:20px;font-weight:800}
+.km-pill{font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:#d6f3ea;color:#1c9a82;white-space:nowrap}
+.km-pill.part{background:#fff1c7;color:#8a5a00}.km-pill.full{background:#fde2e6;color:#c2273d}
+.km-beds{display:flex;gap:6px;flex-wrap:wrap}
+.km-beds i{width:26px;height:18px;border-radius:7px;border:2px solid #9fd5cd;background:#fff}
+.km-beds i.on{background:#0e7a7a;border-color:#0e7a7a}.km-card.full .km-beds i.on{background:#d4566a;border-color:#d4566a}
+.km-cap{font-size:12px;color:#6b8790}
+.km-pts{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#2f5159}
+.km-other{margin-top:14px;background:#fff6cf;border:1.5px solid #f0d36b;border-radius:18px;padding:12px 14px;font-size:12.5px;color:#6b4f00;line-height:1.45}
+.rm-hint{margin-top:6px;background:#fff6cf;border:1.5px solid #f0d36b;border-radius:14px;padding:8px 12px;font-size:12px;color:#6b4f00;line-height:1.4}
+.rm-hint[hidden]{display:none}
+.rm-hint button{background:var(--dark);color:#fff;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:600;margin-left:4px}
+@media print{#view-kamar{display:none!important}.main.v-pasien .workspace,.main.v-kamar .workspace{display:block!important}}
 </style>
 </head>
 <body>
@@ -771,6 +791,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
       <button type="button" id="nav-form" class="cur"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><span>Form</span></button>
       <button type="button" id="nav-jadwal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M9.5 15l2 2 3.5-4"/></svg><span>Jadwal</span></button>
       <button type="button" id="btn-open-list"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3.2 2.5-5 5.5-5s5.5 1.8 5.5 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c1.8.6 2.8 2.2 2.8 4.6"/></svg><span>Pasien</span></button>
+      <button type="button" id="nav-kamar"><svg viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 14h18v5"/><path d="M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5"/><circle cx="7" cy="10.5" r="1.7"/></svg><span>Kamar</span></button>
       <button type="button" id="btn-clear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg><span>Baru</span></button>
     </nav>
     <main class="main">
@@ -795,6 +816,11 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
         <div class="jd-chips" id="jd-chips"></div>
         <div class="jd-legend"><span><i class="ty-inj"></i>Injeksi</span><span><i class="ty-ora"></i>Oral</span><span><i class="ty-inf"></i>Infus</span></div>
         <div class="jd-wrap" id="jd-list"></div>
+      </section>
+      <section id="view-kamar" class="jd">
+        <div class="jd-top"><div><h1>Ketersediaan Kamar</h1><p id="km-sub"></p></div><button type="button" id="km-refresh" aria-label="Muat ulang">↻</button></div>
+        <div class="jd-chips" id="km-chips"></div>
+        <div class="jd-wrap" id="km-list"></div>
       </section>
       <section id="patient-modal" class="pv">
         <div class="jd-top"><div><h1>Data Pasien</h1><p id="pat-count">Memuat data...</p></div><button type="button" id="pv-refresh" aria-label="Muat ulang">↻</button><button type="button" id="btn-close-modal" style="display:none" aria-label="Tutup">✕</button></div>
@@ -1518,7 +1544,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
               (r.dosis ? '<div class="jd-dose">' + escHtml(r.dosis) + "</div>" : "") + '<div class="jd-sub"><span class="t">' + ty.label + "</span> · " + sh + '</div></div><span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></div>';
           }).join("");
           const istHtml = pt.ist.length ? '<div class="jd-ist"><h4>★ HAL ISTIMEWA</h4>' + pt.ist.map((r) => "<div>" + (r.jam ? "<b>" + escHtml(r.jam) + "</b>" : "") + escHtml(r.ket || "") + (r.paraf ? " <em>— " + escHtml(r.paraf) + "</em>" : "") + "</div>").join("") + "</div>" : "";
-          return '<div class="jd-card' + ((keep ? keep.has(String(pt.id)) : i === 0) ? " open" : "") + '" data-pid="' + escHtml(String(pt.id)) + '"><div class="jd-head"><div class="jd-room">' + escHtml(pt.ruang || "–") + '</div><div class="jd-info"><b>' + escHtml(String(pt.nama).toUpperCase()) + "</b><span>" + escHtml(sub) + '</span></div><i class="jd-chev"></i></div><div class="jd-body">' + rowsHtml + '<button type="button" class="jd-add" data-pid="' + escHtml(String(pt.id)) + '">＋ Tambah obat</button>' + istHtml + "</div></div>";
+          return '<div class="jd-card' + ((keep && keep.has(String(pt.id))) ? " open" : "") + '" data-pid="' + escHtml(String(pt.id)) + '"><div class="jd-head"><div class="jd-room">' + escHtml(pt.ruang || "–") + '</div><div class="jd-info"><b>' + escHtml(String(pt.nama).toUpperCase()) + "</b><span>" + escHtml(sub) + '</span></div><i class="jd-chev"></i></div><div class="jd-body">' + rowsHtml + '<button type="button" class="jd-add" data-pid="' + escHtml(String(pt.id)) + '">＋ Tambah obat</button>' + istHtml + "</div></div>";
         }).join("");
       }
 
@@ -1537,16 +1563,101 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 
       function showView(v) {
         const m = document.querySelector(".main");
-        m.classList.toggle("v-jadwal", v === "jadwal");
-        m.classList.toggle("v-pasien", v === "pasien");
-        document.getElementById("nav-form").classList.toggle("cur", v !== "jadwal" && v !== "pasien");
+        ["jadwal", "pasien", "kamar"].forEach((x) => m.classList.toggle("v-" + x, v === x));
+        document.getElementById("nav-form").classList.toggle("cur", !["jadwal", "pasien", "kamar"].includes(v));
         document.getElementById("nav-jadwal").classList.toggle("cur", v === "jadwal");
         document.getElementById("btn-open-list").classList.toggle("cur", v === "pasien");
+        document.getElementById("nav-kamar").classList.toggle("cur", v === "kamar");
         if (showView._v !== v) window.scrollTo(0, 0);
         showView._v = v;
         if (v === "jadwal") loadJadwal();
         if (v === "pasien") fetchPatientsFromSupabase();
+        if (v === "kamar") loadKamar();
       }
+
+      const KM_ROOMS = [["K1", 2], ["K2", 2], ["K3", 2], ["K4", 2], ["K5", 2], ["K6", 2], ["K7", 2], ["K8", 2], ["K9", 4], ["K10", 4], ["K11", 4], ["K12", 4], ["Iso A", 2], ["Iso B", 2]];
+      let kmData = [];
+      let kmFilter = "all";
+      const kmKey = (v) => {
+        let k = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (k.startsWith("ISOLASI")) k = "ISO" + k.slice(7);
+        return k;
+      };
+
+      function renderKamar() {
+        const occ = {};
+        KM_ROOMS.forEach(([n]) => (occ[kmKey(n)] = []));
+        const other = [];
+        kmData.forEach((p) => {
+          const fd = p.form_data || {};
+          const raw = (String(fd.ruangKelas || "").split("/")[0] || "").trim();
+          const nm = p.nama_pasien || fd.namaPasien || "-";
+          const k = kmKey(raw);
+          if (occ[k]) occ[k].push(nm); else other.push(nm + (raw ? " (" + raw + ")" : " (tanpa ruang)"));
+        });
+        let totalBed = 0, freeBed = 0;
+        const rooms = KM_ROOMS.map(([n, b]) => {
+          const o = occ[kmKey(n)], free = Math.max(0, b - o.length);
+          totalBed += b; freeBed += free;
+          return { n, b, o, free, over: Math.max(0, o.length - b) };
+        });
+        const nFree = rooms.filter((r) => r.free > 0).length;
+        document.getElementById("km-sub").textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" }) + " · " + freeBed + " bed kosong dari " + totalBed;
+        const counts = { all: rooms.length, free: nFree, full: rooms.length - nFree };
+        document.getElementById("km-chips").innerHTML = [["all", "Semua"], ["free", "Tersedia"], ["full", "Penuh"]].map(([k, l]) => '<button type="button" data-f="' + k + '" class="' + (k === kmFilter ? "on" : "") + '">' + l + " (" + counts[k] + ")</button>").join("");
+        const vis = rooms.filter((r) => kmFilter === "all" || (kmFilter === "free" ? r.free > 0 : r.free === 0));
+        const card = (r) => {
+          const st = r.over ? ["full", "Lebih " + r.over] : r.free === 0 ? ["full", "Penuh"] : r.free === r.b ? ["", "Kosong"] : ["part", "Sisa " + r.free];
+          let beds = "";
+          for (let i = 0; i < r.b; i++) beds += '<i class="' + (i < r.o.length ? "on" : "") + '"></i>';
+          return '<div class="km-card' + (r.free === 0 ? " full" : "") + '"><div class="km-top"><b>' + escHtml(r.n) + '</b><span class="km-pill ' + st[0] + '">' + st[1] + '</span></div><div class="km-beds">' + beds + '</div><div class="km-cap">' + r.b + " Bed · terisi " + r.o.length + "</div>" +
+            (r.o.length ? '<div class="km-pts">' + r.o.map((n) => "<span>" + escHtml(String(n).toUpperCase()) + "</span>").join("") + "</div>" : "") + "</div>";
+        };
+        document.getElementById("km-list").innerHTML = (vis.length ? '<div class="km-grid">' + vis.map(card).join("") + "</div>" : '<div class="jd-empty">Tidak ada kamar pada filter ini.</div>') +
+          (other.length ? '<div class="km-other"><b>' + other.length + " pasien di luar daftar kamar:</b> " + escHtml(other.join(", ")) + "</div>" : "");
+      }
+
+      async function loadKamar() {
+        document.getElementById("km-list").innerHTML = '<div class="jd-empty">Mengambil data kamar...</div>';
+        try {
+          const res = await fetch(`${TABLE_ENDPOINT}?select=id,nama_pasien,form_data&order=updated_at.desc&limit=500`, { method: "GET", headers: getSupaHeaders() });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          kmData = await res.json();
+          renderKamar();
+        } catch (err) {
+          document.getElementById("km-list").innerHTML = '<div class="jd-empty err">Gagal memuat data kamar: ' + escHtml(err.message) + "</div>";
+        }
+      }
+      document.getElementById("nav-kamar").addEventListener("click", () => showView("kamar"));
+      document.getElementById("km-refresh").addEventListener("click", loadKamar);
+      document.getElementById("km-chips").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-f]");
+        if (b) { kmFilter = b.dataset.f; renderKamar(); }
+      });
+
+      const rmInput = document.querySelector('[data-bind="noRm"]');
+      const rmHint = document.createElement("div");
+      rmHint.className = "rm-hint";
+      rmHint.hidden = true;
+      rmInput.parentElement.appendChild(rmHint);
+      let rmTimer = 0;
+      rmInput.addEventListener("input", () => {
+        clearTimeout(rmTimer);
+        rmHint.hidden = true;
+        const v = rmInput.value.trim();
+        if (v.length < 4) return;
+        rmTimer = setTimeout(async () => {
+          try {
+            const r = await fetch(`${TABLE_ENDPOINT}?select=id,nama_pasien&no_rm=eq.${encodeURIComponent(v)}&limit=1`, { method: "GET", headers: getSupaHeaders() });
+            const a = r.ok ? await r.json() : [];
+            if (!a.length || String(a[0].id) === String(currentRecordId) || rmInput.value.trim() !== v) return;
+            rmHint.innerHTML = "No. RM sudah dipakai <b></b>. Menyimpan akan memperbarui data itu. <button type=\"button\">Buka data</button>";
+            rmHint.querySelector("b").textContent = a[0].nama_pasien || "-";
+            rmHint.querySelector("button").onclick = () => { rmHint.hidden = true; loadPatientById(a[0].id); };
+            rmHint.hidden = false;
+          } catch (e) { /* diam */ }
+        }, 500);
+      });
 
       document.getElementById("nav-form").addEventListener("click", () => showView("form"));
       document.getElementById("nav-jadwal").addEventListener("click", () => showView("jadwal"));
