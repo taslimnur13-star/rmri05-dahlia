@@ -483,7 +483,7 @@
     }
 
     @media print {
-      @page { size: 355.6mm 215.9mm landscape; margin: 0; }
+      @page { size: 355.6mm 215.9mm; margin: 0; }
       html, body {
         background: #fff !important;
         -webkit-print-color-adjust: exact !important;
@@ -772,6 +772,31 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 .save-bar{display:flex;flex-direction:column;gap:10px}
 .save-bar #btn-print{width:100%;padding:14px;border-radius:999px;background:#fff;color:var(--dark);border:2px solid var(--dark);font-size:14px;font-weight:700;font-family:inherit;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:8px}
 .save-bar #btn-print:hover{background:#e8f5f3}
+.konsul-wrap{display:flex;flex-direction:column;gap:8px;margin:2px 0 10px}
+.konsul-row{display:flex;gap:8px;align-items:center}
+.konsul-row[hidden],#btn-add-konsul[hidden]{display:none}
+.konsul-row input{flex:1;min-width:0}
+.konsul-row input::placeholder{color:#9bb1af!important;opacity:1}
+.konsul-x{width:34px;height:34px;border-radius:50%;background:#fde2e6;color:#c2273d;padding:0;flex-shrink:0;font-size:13px}
+#btn-add-konsul{align-self:flex-start;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:700;border:1.5px dashed #7fcfc4;font-family:inherit}
+.room-chips{display:flex;flex-wrap:wrap;gap:8px}
+.room-chips button{padding:8px 15px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-size:13px;font-weight:700;color:var(--ink);font-family:inherit}
+.room-chips button.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.pat-chk{appearance:none;-webkit-appearance:none;width:24px;height:24px;min-width:24px;border-radius:50%;border:2px solid #b9d0cd;background:#fff;flex-shrink:0;cursor:pointer;display:grid;place-items:center;padding:0;margin:0;transition:.15s}
+.pat-chk:checked,.pat-chk:indeterminate{background:var(--dark);border-color:var(--dark)}
+.pat-chk:checked::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.pat-chk:indeterminate::after{content:"";width:10px;height:2.5px;background:#fff;border-radius:2px}
+.pc-head .pat-chk{border-color:rgba(255,255,255,.8);background:transparent}
+.pc-head .pat-chk:checked{background:#fff;border-color:#fff}
+.pc-head .pat-chk:checked::after{border-color:#0b6f70}
+.pat-item.sel{box-shadow:0 0 0 3px #7fd0c6}
+.pv .m-foot{position:sticky;bottom:96px;z-index:40;margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #dcebe9;border-radius:24px;box-shadow:0 14px 30px -14px rgba(11,111,112,.4);background:#fff;padding:12px 16px}
+.m-all{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;cursor:pointer}
+#btn-print-sel{background:var(--dark);color:#fff;border-radius:999px;padding:11px 22px;font-size:13px;font-family:inherit}
+#btn-print-sel:disabled{opacity:.35;cursor:not-allowed}
+#print-all{display:none}
+body.measuring .workspace{display:flex!important;position:absolute!important;left:-30000px!important;top:0!important;width:2300px!important;visibility:hidden!important}
+@media print{body.printing-all .app{display:none!important}body.printing-all #print-all{display:block}.pa-page{width:355.6mm;height:215.9mm;overflow:hidden;break-after:page;page-break-after:always}.pa-page:last-child{break-after:auto;page-break-after:auto}.pa-page .paper-sheet{box-shadow:none;margin:0}}
 </style>
 </head>
 <body>
@@ -796,7 +821,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
         <button type="button" id="q-jadwal"><i class="q4">💊</i><span>Jadwal Obat</span></button>
       </div>
       <div class="banner">
-        <div><h3>Form RMRI 05.00</h3><p>Kardek Dahlia.</p><button type="button" id="bn-new">Pasien Baru</button></div>
+        <div><h3>Form RMRI 05.00</h3><p>Catat hal istimewa dan terapi obat pasien, lalu cetak rapi sekali jalan.</p><button type="button" id="bn-new">Pasien Baru</button></div>
         <div class="banner-doc">🧑‍⚕️</div>
       </div>
       <section id="view-jadwal" class="jd">
@@ -823,6 +848,10 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
           <select id="filter-ist"><option value="">Semua Pasien</option><option value="ada">★ Ada Hal Istimewa</option><option value="tidak">Tanpa Hal Istimewa</option></select>
         </div>
         <div id="patient-list-container"><div class="pat-empty">Memuat data...</div></div>
+        <div class="m-foot">
+          <label class="m-all"><input type="checkbox" class="pat-chk" id="chk-all" /><span id="sel-count">Pilih semua</span></label>
+          <button type="button" id="btn-print-sel" disabled>🖨️ Print Semua</button>
+        </div>
 
       </section>
       <div class="workspace">
@@ -852,6 +881,11 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
               <label>No. RM (6 Digit)</label>
               <input type="text" data-bind="noRm" maxlength="6" autocomplete="off" />
             </div>
+          </div>
+          <div class="konsul-wrap">
+            <div class="konsul-row" id="konsul-row1" hidden><input type="text" data-bind="konsulen1" placeholder="Dokter konsulen 1" autocomplete="off" /><button type="button" class="konsul-x" data-k="1" aria-label="Hapus">✕</button></div>
+            <div class="konsul-row" id="konsul-row2" hidden><input type="text" data-bind="konsulen2" placeholder="Dokter konsulen 2" autocomplete="off" /><button type="button" class="konsul-x" data-k="2" aria-label="Hapus">✕</button></div>
+            <button type="button" id="btn-add-konsul" class="btn-add-row">+ Dokter</button>
           </div>
           <div class="grid-2">
             <div class="field">
@@ -900,6 +934,10 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
               <label>Ruang / Kelas</label>
               <input type="text" data-bind="ruangKelas" autocomplete="off" />
             </div>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label>Pilih Kamar (ketuk)</label>
+            <div class="room-chips" id="room-chips"></div>
           </div>
         </div>
         <div class="step-footer">
@@ -1143,13 +1181,14 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
         } else if (fd.ruangKelas) {
           kelas = fd.ruangKelas.trim();
         }
-        return { dokter, kelas };
+        const dokterFull = [dokter, fd.konsulen1, fd.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + ");
+        return { dokter, kelas, dokterFull };
       }
 
       const state = {
         hariTanggal: getAutoIndoDate(),
         noRm: "", namaPasien: "", tglLahir: "",
-        jk: "", tim: "", ketuaTim: "", dokter: "",
+        jk: "", tim: "", ketuaTim: "", dokter: "", konsulen1: "", konsulen2: "",
         diagnosis: "", ruangKelas: "",
         pupilOd: "", pupilOs: "", pupilSkala: "", keadaanLuka: "",
         istimewa: [{ jam: "", ket: "", paraf: "" }],
@@ -1395,6 +1434,8 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
             tim: fd.tim || "",
             ketuaTim: fd.ketuaTim || "",
             dokter: fd.dokter || "",
+            konsulen1: fd.konsulen1 || "",
+            konsulen2: fd.konsulen2 || "",
             diagnosis: fd.diagnosis || "",
             ruangKelas: fd.ruangKelas || "",
             pupilOd: fd.pupilOd || "",
@@ -1496,7 +1537,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
         const so = (r) => (r.shift ? JD_SHIFTS.findIndex((x) => x[0] === r.shift) : 99);
         rows.sort((a, b) => so(a) - so(b) || normJam(a.jam).localeCompare(normJam(b.jam)) || Object.keys(JD_TYPES).indexOf(a.g) - Object.keys(JD_TYPES).indexOf(b.g));
         const ist = (Array.isArray(fd.istimewa) ? fd.istimewa : []).filter((r) => r && [r.jam, r.ket, r.paraf].some((v) => String(v || "").trim()));
-        return { id: p.id, nama: p.nama_pasien || fd.namaPasien || "-", ruang, dokter: String(fd.dokter || "").trim(), rows, ist };
+        return { id: p.id, nama: p.nama_pasien || fd.namaPasien || "-", ruang, dokter: [fd.dokter, fd.konsulen1, fd.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + "), rows, ist };
       }
 
       function renderJadwal() {
@@ -1558,6 +1599,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
         if (v === "jadwal") loadJadwal();
         if (v === "pasien") fetchPatientsFromSupabase();
         if (v === "kamar") loadKamar();
+        if (v === "form") renderOverlay();
       }
 
       const KM_ROOMS = [["K1", 2], ["K2", 2], ["K3", 2], ["K4", 2], ["K5", 2], ["K6", 2], ["K7", 2], ["K8", 2], ["K9", 4], ["K10", 4], ["K11", 4], ["K12", 4], ["Iso A", 2], ["Iso B", 2]];
@@ -1642,6 +1684,187 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
             rmHint.hidden = false;
           } catch (e) { /* diam */ }
         }, 500);
+      });
+
+      /* ===== Konsulen (+ Dokter) & pilihan kamar ===== */
+      let konsulShown = 0;
+      const byId = (x) => document.getElementById(x);
+      function renderKonsul() {
+        byId("konsul-row1").hidden = konsulShown < 1;
+        byId("konsul-row2").hidden = konsulShown < 2;
+        byId("btn-add-konsul").hidden = konsulShown >= 2;
+      }
+      function markRoom() {
+        const cur = kmKey((String(state.ruangKelas || "").split("/")[0] || "").trim());
+        byId("room-chips").querySelectorAll("button").forEach((b) => b.classList.toggle("on", kmKey(b.dataset.r) === cur));
+      }
+      function refreshExtras() {
+        konsulShown = state.konsulen2 ? 2 : state.konsulen1 ? 1 : 0;
+        renderKonsul();
+        markRoom();
+      }
+      const _syncInputs = syncInputs;
+      syncInputs = function () { _syncInputs.apply(this, arguments); refreshExtras(); };
+      byId("btn-add-konsul").addEventListener("click", () => {
+        konsulShown = Math.min(2, konsulShown + 1);
+        renderKonsul();
+        byId("konsul-row" + konsulShown).querySelector("input").focus();
+      });
+      document.querySelectorAll(".konsul-x").forEach((b) => b.addEventListener("click", () => {
+        const setK = (key, v) => { state[key] = v; document.querySelector('[data-bind="' + key + '"]').value = v; };
+        if (+b.dataset.k === 1) { setK("konsulen1", state.konsulen2 || ""); setK("konsulen2", ""); } else setK("konsulen2", "");
+        konsulShown = Math.max(0, konsulShown - 1);
+        renderKonsul();
+        renderOverlay();
+      }));
+      byId("room-chips").innerHTML = KM_ROOMS.map(([n]) => '<button type="button" data-r="' + n + '">' + n + "</button>").join("");
+      byId("room-chips").addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-r]");
+        if (!b) return;
+        const inp = document.querySelector('[data-bind="ruangKelas"]');
+        const rest = inp.value.includes("/") ? " /" + inp.value.split("/").slice(1).join("/") : "";
+        inp.value = b.dataset.r + rest;
+        inp.dispatchEvent(new Event("input", { bubbles: true }));
+        markRoom();
+      });
+      document.querySelector('[data-bind="ruangKelas"]').addEventListener("input", markRoom);
+
+      /* ===== Print: freeze the preview so paper == screen ===== */
+      function linesOf(el) {
+        const tn = el.firstChild;
+        if (!tn || tn.nodeType !== 3) return null;
+        const txt = tn.textContent, r = document.createRange();
+        const lines = [];
+        let cur = "", lastTop = null, seen = 0;
+        for (let i = 0; i < txt.length; i++) {
+          r.setStart(tn, i); r.setEnd(tn, i + 1);
+          const rc = r.getClientRects();
+          if (rc.length) {
+            seen++;
+            const top = Math.round(rc[0].top);
+            if (lastTop !== null && top > lastTop + 2) { lines.push(cur); cur = ""; }
+            lastTop = top;
+          }
+          cur += txt[i];
+        }
+        lines.push(cur);
+        if (!seen) return null;
+        return lines.map((l) => l.replace(/\s+$/, ""));
+      }
+      function freezeOverlay(src, dst) {
+        const a = src.querySelectorAll(".ov-item"), b = dst.querySelectorAll(".ov-item");
+        const jobs = [];
+        a.forEach((el, i) => {
+          const cs = getComputedStyle(el);
+          jobs.push({ d: b[i], fs: cs.fontSize, lines: cs.whiteSpace === "pre-wrap" ? linesOf(el) : null });
+        });
+        jobs.forEach(({ d, fs, lines }) => {
+          if (!d) return;
+          d.style.fontSize = fs;
+          if (lines) {
+            d.textContent = "";
+            lines.forEach((l, k) => { if (k) d.appendChild(document.createElement("br")); d.appendChild(document.createTextNode(l)); });
+            d.classList.remove("wrap");
+            d.style.whiteSpace = "nowrap";
+            d.style.width = "auto";
+          }
+        });
+      }
+      window.addEventListener("beforeprint", () => {
+        if (document.body.classList.contains("printing-all")) return;
+        const sh = byId("paper-sheet");
+        if (sh && sh.offsetWidth > 0) freezeOverlay(sh, sh);
+      });
+      window.addEventListener("afterprint", () => { const sh = byId("paper-sheet"); if (!document.body.classList.contains("printing-all") && sh && sh.offsetWidth > 0) renderOverlay(); });
+
+      /* ===== Print semua pasien yang ditandai ===== */
+      const selIds = new Set();
+      let printStart = 0;
+      function selectedList() { return cachedPatients.filter((q) => selIds.has(q.id)); }
+      function updateSelUI() {
+        const n = selectedList().length;
+        const f = window._patFiltered || [];
+        const c = f.filter((q) => selIds.has(q.id)).length;
+        const btn = byId("btn-print-sel"), all = byId("chk-all"), lbl = byId("sel-count");
+        if (btn) { btn.disabled = !n; btn.textContent = "🖨️ Print Semua" + (n ? " (" + n + ")" : ""); }
+        if (all) { all.checked = f.length > 0 && c === f.length; all.indeterminate = c > 0 && c < f.length; }
+        if (lbl) lbl.textContent = n ? n + " pasien ditandai" : "Pilih semua";
+      }
+      function cleanupPrintAll() {
+        const w = byId("print-all");
+        if (w) w.remove();
+        document.body.classList.remove("printing-all");
+        printStart = 0;
+      }
+      function fdToState(fd) {
+        fd = fd || {};
+        const next = {};
+        Object.keys(state).forEach((k) => { if (typeof state[k] === "string") next[k] = ""; });
+        Object.keys(fd).forEach((k) => { if (typeof fd[k] === "string") next[k] = fd[k]; });
+        next.hariTanggal = fd.hariTanggal || getAutoIndoDate();
+        const arr = (v) => (Array.isArray(v) && v.length ? JSON.parse(JSON.stringify(v)) : null);
+        next.istimewa = arr(fd.istimewa) || [{ jam: "", ket: "", paraf: "" }];
+        next.meds = {
+          INFUS: arr(fd.meds && fd.meds.INFUS) || [createEmptyMed()],
+          INJEKSI: arr(fd.meds && fd.meds.INJEKSI) || [createEmptyMed()],
+          ORAL: arr(fd.meds && fd.meds.ORAL) || [createEmptyMed()]
+        };
+        return next;
+      }
+      async function printSelected() {
+        const list = selectedList();
+        if (!list.length) return;
+        cleanupPrintAll();
+        const btn = byId("btn-print-sel");
+        btn.disabled = true;
+        btn.textContent = "Menyiapkan...";
+        const backup = JSON.parse(JSON.stringify(state)), backupId = currentRecordId;
+        let blobUrl = null;
+        try {
+          const im = document.querySelector("#paper-sheet img");
+          if (im) blobUrl = URL.createObjectURL(await (await fetch(im.src)).blob());
+        } catch (e) { blobUrl = null; }
+        const wrap = document.createElement("div");
+        wrap.id = "print-all";
+        document.body.classList.add("measuring");
+        try {
+          list.forEach((q) => {
+            Object.assign(state, fdToState(q.form_data));
+            renderOverlay();
+            const sheet = byId("paper-sheet");
+            const clone = sheet.cloneNode(true);
+            freezeOverlay(sheet, clone);
+            if (blobUrl) clone.querySelectorAll("img").forEach((im) => { im.src = blobUrl; });
+            const page = document.createElement("div");
+            page.className = "pa-page";
+            page.appendChild(clone);
+            wrap.appendChild(page);
+          });
+        } finally {
+          Object.assign(state, backup);
+          currentRecordId = backupId;
+          renderOverlay();
+          document.body.classList.remove("measuring");
+        }
+        document.body.appendChild(wrap);
+        document.body.classList.add("printing-all");
+        await Promise.all(Array.from(wrap.querySelectorAll("img")).map((im) => (im.decode ? im.decode().catch(() => {}) : null)));
+        updateSelUI();
+        printStart = Date.now();
+        window.addEventListener("afterprint", cleanupPrintAll, { once: true });
+        setTimeout(() => window.print(), 80);
+      }
+      document.addEventListener("click", () => { if (printStart && Date.now() - printStart > 2500) cleanupPrintAll(); }, true);
+      byId("btn-print-sel").addEventListener("click", printSelected);
+      byId("chk-all").addEventListener("change", (e) => {
+        (window._patFiltered || []).forEach((q) => (e.target.checked ? selIds.add(q.id) : selIds.delete(q.id)));
+        document.querySelectorAll("#patient-list-container .pat-item").forEach((it) => {
+          const on = selIds.has(it._id);
+          it.classList.toggle("sel", on);
+          const c = it.querySelector(".pat-chk");
+          if (c) c.checked = on;
+        });
+        updateSelUI();
       });
 
       document.getElementById("nav-form").addEventListener("click", () => showView("form"));
@@ -1774,6 +1997,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
       });
       function renderPatientList(filtered) {
         const container = document.getElementById("patient-list-container");
+        window._patFiltered = filtered;
         const cnt = document.getElementById("pat-count");
         const today = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
         if (cnt) cnt.textContent = (filtered.length === cachedPatients.length ? filtered.length + " pasien" : filtered.length + " dari " + cachedPatients.length + " pasien") + " · " + today;
@@ -1792,6 +2016,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 
         if (!filtered.length) {
           container.innerHTML = '<div class="pat-empty">Tidak ada data pasien yang cocok.</div>';
+          updateSelUI();
           return;
         }
 
@@ -1802,7 +2027,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
         container.innerHTML = "";
         filtered.forEach((p, i) => {
           const fd = p.form_data || {};
-          const { dokter } = extractDokterAndKelas(p);
+          const { dokter, dokterFull } = extractDokterAndKelas(p);
           const rk = String(fd.ruangKelas || "").split("/");
           const ruang = (rk[0] || "").trim(), kls = (rk[1] || "").trim();
 
@@ -1816,24 +2041,29 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
           item.className = "pat-item pc";
           item._id = p.id;
           item.innerHTML =
-            '<div class="pc-head">' +
+            '<div class="pc-head"><input type="checkbox" class="pat-chk" title="Tandai untuk print">' +
             '<div class="pc-room"><b style="font-size:' + fs + 'px">' + esc(ruang || "–") + "</b></div>" +
             '<div class="pc-info"><div class="pc-name">' + esc(p.nama_pasien || "-") + "</div>" +
-            '<div class="pc-sub">' + (kls ? '<span class="pc-kls">Kelas ' + esc(kls) + "</span>" : "") + esc(dokter || "") + "</div>" +
+            '<div class="pc-sub">' + (kls ? '<span class="pc-kls">Kelas ' + esc(kls) + "</span>" : "") + esc(dokterFull || dokter || "") + "</div>" +
             '<div class="pc-sub">RM ' + esc(p.no_rm || "-") + (ist.length ? ' <span class="pc-istb">★ Istimewa</span>' : "") + "</div></div>" +
             '<svg class="pc-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>' +
             '<div class="pc-acts"><button type="button" class="pc-btn edit" title="Buka">' + ICON_EDIT + '</button><button type="button" class="pc-btn del" title="Hapus">' + ICON_DEL + "</button></div></div>" +
             '<div class="pc-body">' + (istHtml || '<div class="pc-none">Tidak ada hal istimewa.</div>') +
             '<div class="pc-upd">' + esc([p.hari_tanggal, p.updated_at ? "update " + new Date(p.updated_at).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""].filter(Boolean).join(" · ")) + "</div></div>";
 
+          const chk = item.querySelector(".pat-chk");
+          chk.checked = selIds.has(p.id);
+          item.classList.toggle("sel", chk.checked);
+          chk.addEventListener("change", () => { chk.checked ? selIds.add(p.id) : selIds.delete(p.id); item.classList.toggle("sel", chk.checked); updateSelUI(); });
           item.querySelector(".pc-head").addEventListener("click", (e) => {
-            if (e.target.closest(".pc-btn")) return;
+            if (e.target.closest(".pc-btn, .pat-chk")) return;
             item.classList.toggle("open");
           });
           item.querySelector(".pc-btn.edit").addEventListener("click", () => { showView("form"); loadPatientById(p.id); });
           item.querySelector(".pc-btn.del").addEventListener("click", () => deletePatientById(p.id, p.nama_pasien || p.no_rm));
           container.appendChild(item);
         });
+        updateSelUI();
       }
 
       document.querySelectorAll(".step-tab").forEach((btn) => {
@@ -2149,6 +2379,21 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
           layer.appendChild(c);
         };
 
+        const fitCell = (el, wMm, maxHmm, minPx, liftMm) => {
+          const bs = 96 / 25.4;
+          el.classList.add("wrap");
+          el.style.width = wMm + "mm";
+          const base = parseFloat(getComputedStyle(el).fontSize) || 11;
+          const h1 = base * 1.15;
+          if (el.scrollHeight <= h1 + 2) return;
+          el.style.lineHeight = "1.05";
+          let fs = Math.min(base, (maxHmm * bs) / 2.1);
+          el.style.fontSize = fs + "px";
+          while (el.scrollHeight > maxHmm * bs + 1 && fs > minPx) { fs -= 0.25; el.style.fontSize = fs + "px"; }
+          const y0 = parseFloat(el.style.top) || 0;
+          el.style.top = (y0 + (h1 / 2 - el.scrollHeight / 2) / bs - liftMm) + "mm";
+        };
+
         {
           const jRuang = String(state.ruangKelas || "").split("/")[0].trim();
           const jTitle = [String(state.namaPasien || "").trim(), jRuang].filter(Boolean).join(" / ");
@@ -2160,22 +2405,11 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
             while (el.scrollWidth > maxW && fs > 10) { fs -= 0.5; el.style.fontSize = fs + "px"; }
           }
         }
-        addText({ type: "point", key: "dokter" }, state.dokter, coords.dokter.x, coords.dokter.y);
+        const dokterTxt = [state.dokter, state.konsulen1, state.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + ");
+        addText({ type: "point", key: "dokter" }, dokterTxt, coords.dokter.x, coords.dokter.y);
+        if (dokterTxt) fitCell(layer.lastElementChild, Math.max(20, 228.5 - coords.dokter.x), 5.1, 6, 0.7);
         addText({ type: "point", key: "diagnosis" }, state.diagnosis, coords.diagnosis.x, coords.diagnosis.y);
-        if (state.diagnosis) {
-          const el = layer.lastElementChild;
-          const bs = 96 / 25.4;
-          el.classList.add("wrap");
-          el.style.width = Math.max(20, 228.5 - coords.diagnosis.x) + "mm";
-          const base = parseFloat(getComputedStyle(el).fontSize) || 11;
-          const h1 = base * 1.15;
-          if (el.scrollHeight > h1 + 2) {
-            el.style.lineHeight = "1.05";
-            let fs = base;
-            while (el.scrollHeight > 5.0 * bs && fs > 6) { fs -= 0.25; el.style.fontSize = fs + "px"; }
-            el.style.top = (coords.diagnosis.y + (h1 / 2 - el.scrollHeight / 2) / bs - 0.6) + "mm";
-          }
-        }
+        if (state.diagnosis) fitCell(layer.lastElementChild, Math.max(20, 228.5 - coords.diagnosis.x), 5.1, 6, 0.7);
         addText({ type: "point", key: "hariTanggal" }, state.hariTanggal, coords.hariTanggal.x, coords.hariTanggal.y);
         addText({ type: "point", key: "ketuaTim" }, state.ketuaTim, coords.ketuaTim.x, coords.ketuaTim.y);
 
@@ -2290,11 +2524,13 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
               m.nama, coords.medColNamaX, y,
               { size: "7.5pt", w: 35, attrs: { "data-med-group": group, "data-med-col": "medColNamaX", "data-med-row": idx } }
             );
+            if (m.nama) fitCell(layer.lastElementChild, 35, 3.9, 6, -0.25);
             addText(
               { type: "med", group, startYKey, colKey: "medColDosisX", rowIndex: idx },
               m.dosis, coords.medColDosisX, y,
               { size: "7.5pt", w: 42, attrs: { "data-med-group": group, "data-med-col": "medColDosisX", "data-med-row": idx } }
             );
+            if (m.dosis) fitCell(layer.lastElementChild, 48, 3.9, 6, -0.25);
             Object.keys(coords.shiftCols).forEach((shKey) => {
               addText(
                 { type: "med", group, startYKey, shKey, rowIndex: idx },
