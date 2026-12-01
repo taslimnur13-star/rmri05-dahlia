@@ -1426,7 +1426,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 
           const fd = rows[0].form_data;
           Object.assign(state, {
-            hariTanggal: fd.hariTanggal || getAutoIndoDate(),
+            hariTanggal: getAutoIndoDate(),
             noRm: fd.noRm || "",
             namaPasien: fd.namaPasien || "",
             tglLahir: fd.tglLahir || "",
@@ -1801,7 +1801,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         const next = {};
         Object.keys(state).forEach((k) => { if (typeof state[k] === "string") next[k] = ""; });
         Object.keys(fd).forEach((k) => { if (typeof fd[k] === "string") next[k] = fd[k]; });
-        next.hariTanggal = fd.hariTanggal || getAutoIndoDate();
+        next.hariTanggal = getAutoIndoDate();
         const arr = (v) => (Array.isArray(v) && v.length ? JSON.parse(JSON.stringify(v)) : null);
         next.istimewa = arr(fd.istimewa) || [{ jam: "", ket: "", paraf: "" }];
         next.meds = {
