@@ -733,7 +733,7 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 @media(min-width:700px){.ms-back{align-items:center}.ms-box{border-radius:28px}}
 .ms-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
 .ms-head h3{font-size:20px;font-weight:700}.ms-head p{font-size:12.5px;color:#6b8790;margin-top:2px}
-#ms-x{width:36px;height:36px;border-radius:50%;background:#eef4f3;color:var(--ink);padding:0;font-size:14px}
+#ms-x,#is-x{width:36px;height:36px;border-radius:50%;background:#eef4f3;color:var(--ink);padding:0;font-size:14px}
 .ms-box label{display:block;font-size:12px;font-weight:700;color:#5d7f7c;margin:14px 0 6px}
 .ms-box input{border-radius:14px;padding:12px 14px;font-size:15px;background:#f4faf9}
 .ms-types{display:flex;gap:8px;margin-top:8px}
@@ -745,8 +745,8 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 .ms-jam input{text-align:center;padding:12px 4px;font-size:14px}
 .ms-actions{display:flex;gap:8px;margin-top:22px}
 .ms-actions button{flex:1;border-radius:999px;padding:14px;font-size:14px;font-weight:700;font-family:inherit;background:#e7f1f0;color:var(--ink)}
-.ms-actions #ms-save{flex:2;background:var(--dark);color:#fff}
-.ms-actions #ms-del{background:#fde2e6;color:#c0364b}
+.ms-actions #ms-save,.ms-actions #is-save{flex:2;background:var(--dark);color:#fff}
+.ms-actions #ms-del,.ms-actions #is-del{background:#fde2e6;color:#c0364b}
 .ms-actions button:disabled{opacity:.5}
 @media print{.ms-back{display:none!important}}
 .tabbar{grid-template-columns:repeat(5,1fr)}
@@ -797,6 +797,15 @@ body{padding:0;background:#d6ede9;background-image:radial-gradient(circle at 105
 #print-all{display:none}
 body.measuring .workspace{display:flex!important;position:absolute!important;left:-30000px!important;top:0!important;width:2300px!important;visibility:hidden!important}
 @media print{body.printing-all .app{display:none!important}body.printing-all #print-all{display:block}.pa-page{width:355.6mm;height:215.9mm;overflow:hidden;break-after:page;page-break-after:always}.pa-page:last-child{break-after:auto;page-break-after:auto}.pa-page .paper-sheet{box-shadow:none;margin:0}}
+.jd-ico{min-width:52px;height:52px;border-radius:18px;background:var(--bg);display:grid;place-items:center;font-size:24px;flex-shrink:0}
+.ms-box textarea{width:100%;resize:vertical;min-height:84px;border-radius:14px;padding:12px 14px;font-size:15px;background:#f4faf9;border:1px solid #cbd5e1;font-family:inherit;line-height:1.4}
+.jd-ir{display:flex;align-items:center;gap:10px;cursor:pointer;padding:6px 0;border-bottom:1px dashed #ecd78a}
+.jd-ir:last-of-type{border-bottom:0}
+.jd-it{flex:1;min-width:0}
+.jd-ir .jd-edit{width:30px;height:30px;background:rgba(255,255,255,.75)}
+.jd-ir .jd-edit svg{width:15px;height:15px;stroke:#8a5a00}
+.jd-none{opacity:.7;font-size:13px}
+.jd-add-ist{width:100%;margin-top:8px;background:rgba(255,255,255,.65);color:#8a5a00;border:1.5px dashed #e0c25a;border-radius:16px;padding:10px;font-size:13px;font-weight:700;font-family:inherit}
 </style>
 </head>
 <body>
@@ -1062,6 +1071,16 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
   </div>
 
   </div></main></div>
+
+  <div class="ms-back" id="ist-sheet">
+    <div class="ms-box">
+      <div class="ms-head"><div><h3 id="is-title">Edit Hal Istimewa</h3><p id="is-sub"></p></div><button type="button" id="is-x" aria-label="Tutup">✕</button></div>
+      <label for="is-jam">Jam</label><input type="text" id="is-jam" placeholder="mis. 08.00" autocomplete="off" />
+      <label for="is-ket">Hal istimewa</label><textarea id="is-ket" rows="3" placeholder="Tulis hal istimewa..."></textarea>
+      <label for="is-paraf">Nama / Paraf (opsional)</label><input type="text" id="is-paraf" autocomplete="off" />
+      <div class="ms-actions"><button type="button" id="is-del">Hapus</button><button type="button" id="is-cancel">Batal</button><button type="button" id="is-save">Simpan</button></div>
+    </div>
+  </div>
 
   <div class="ms-back" id="med-sheet">
     <div class="ms-box">
@@ -1504,7 +1523,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 
       const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
       const JD_SHIFTS = [["pagi", "Pagi"], ["siang", "Siang"], ["sore", "Sore"], ["malam", "Malam"], ["extra", "Extra"]];
-      const JD_TYPES = { INFUS: { label: "Infus", cls: "ty-inf" }, INJEKSI: { label: "Injeksi", cls: "ty-inj" }, ORAL: { label: "Oral", cls: "ty-ora" } };
+      const JD_TYPES = { INFUS: { label: "Infus", cls: "ty-inf", ico: "💧" }, INJEKSI: { label: "Injeksi", cls: "ty-inj", ico: "💉" }, ORAL: { label: "Oral", cls: "ty-ora", ico: "💊" } };
       let jdData = [];
       let jdFilter = "all";
       let jdKeep = null;
@@ -1536,7 +1555,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         });
         const so = (r) => (r.shift ? JD_SHIFTS.findIndex((x) => x[0] === r.shift) : 99);
         rows.sort((a, b) => so(a) - so(b) || normJam(a.jam).localeCompare(normJam(b.jam)) || Object.keys(JD_TYPES).indexOf(a.g) - Object.keys(JD_TYPES).indexOf(b.g));
-        const ist = (Array.isArray(fd.istimewa) ? fd.istimewa : []).filter((r) => r && [r.jam, r.ket, r.paraf].some((v) => String(v || "").trim()));
+        const ist = (Array.isArray(fd.istimewa) ? fd.istimewa : []).map((r, i) => (r ? Object.assign({}, r, { i }) : r)).filter((r) => r && [r.jam, r.ket, r.paraf].some((v) => String(v || "").trim()));
         return { id: p.id, nama: p.nama_pasien || fd.namaPasien || "-", ruang, dokter: [fd.dokter, fd.konsulen1, fd.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + "), rows, ist };
       }
 
@@ -1561,15 +1580,21 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         }
         list.innerHTML = vis.map((x, i) => {
           const pt = x.pt;
-          const doses = pt.rows.filter((r) => r.shift).length, nt = pt.rows.length - doses;
-          const sub = [pt.dokter, doses + " jadwal", nt ? nt + " tanpa jam" : ""].filter(Boolean).join(" · ");
+          const nObat = new Set(pt.rows.map((r) => r.g + ":" + r.mi)).size;
+          const sub = [pt.dokter, nObat + " obat"].filter(Boolean).join(" · ");
           const rowsHtml = x.rows.map((r) => {
             const ty = JD_TYPES[r.g];
-            const sh = r.shift ? JD_SHIFTS.find((s2) => s2[0] === r.shift)[1] : "tanpa jam";
-            return '<div class="jd-row ' + ty.cls + '" data-pid="' + escHtml(String(pt.id)) + '" data-g="' + r.g + '" data-mi="' + r.mi + '"><div class="jd-time' + (r.jam ? "" : " nt") + '">' + escHtml(r.jam ? normJam(r.jam) : ty.label) + '</div><div class="jd-main"><b>' + escHtml(r.nama) + "</b>" +
-              (r.dosis ? '<div class="jd-dose">' + escHtml(r.dosis) + "</div>" : "") + '<div class="jd-sub"><span class="t">' + ty.label + "</span> · " + sh + '</div></div><span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></div>';
+            const sh = r.shift ? JD_SHIFTS.find((s2) => s2[0] === r.shift)[1] : "";
+            return '<div class="jd-row ' + ty.cls + '" data-pid="' + escHtml(String(pt.id)) + '" data-g="' + r.g + '" data-mi="' + r.mi + '"><div class="jd-ico">' + ty.ico + '</div><div class="jd-main"><b>' + escHtml(r.nama) + "</b>" +
+              (r.dosis ? '<div class="jd-dose">' + escHtml(r.dosis) + "</div>" : "") + '<div class="jd-sub"><span class="t">' + ty.label + "</span>" + (sh ? " · " + sh : "") + '</div></div><span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></div>';
           }).join("");
-          const istHtml = pt.ist.length ? '<div class="jd-ist"><h4>★ HAL ISTIMEWA</h4>' + pt.ist.map((r) => "<div>" + (r.jam ? "<b>" + escHtml(r.jam) + "</b>" : "") + escHtml(r.ket || "") + (r.paraf ? " <em>— " + escHtml(r.paraf) + "</em>" : "") + "</div>").join("") + "</div>" : "";
+          const PEN = '<span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>';
+          const pidAttr = escHtml(String(pt.id));
+          const istHtml = '<div class="jd-ist"><h4>★ HAL ISTIMEWA</h4>' +
+            (pt.ist.length
+              ? pt.ist.map((r) => '<div class="jd-ir" data-pid="' + pidAttr + '" data-i="' + r.i + '"><div class="jd-it">' + (r.jam ? "<b>" + escHtml(r.jam) + "</b>" : "") + escHtml(r.ket || "") + (r.paraf ? " <em>— " + escHtml(r.paraf) + "</em>" : "") + "</div>" + PEN + "</div>").join("")
+              : '<div class="jd-none">Belum ada hal istimewa.</div>') +
+            '<button type="button" class="jd-add-ist" data-pid="' + pidAttr + '">＋ Hal istimewa</button></div>';
           return '<div class="jd-card' + ((keep && keep.has(String(pt.id))) ? " open" : "") + '" data-pid="' + escHtml(String(pt.id)) + '"><div class="jd-head"><div class="jd-room">' + escHtml(pt.ruang || "–") + '</div><div class="jd-info"><b>' + escHtml(String(pt.nama).toUpperCase()) + "</b><span>" + escHtml(sub) + '</span></div><i class="jd-chev"></i></div><div class="jd-body">' + rowsHtml + '<button type="button" class="jd-add" data-pid="' + escHtml(String(pt.id)) + '">＋ Tambah obat</button>' + istHtml + "</div></div>";
         }).join("");
       }
@@ -1876,6 +1901,10 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         if (b) { jdFilter = b.dataset.f; renderJadwal(); }
       });
       document.getElementById("jd-list").addEventListener("click", (e) => {
+        const ai = e.target.closest(".jd-add-ist");
+        if (ai) { openIstSheet(ai.dataset.pid, null); return; }
+        const ir = e.target.closest(".jd-ir");
+        if (ir) { openIstSheet(ir.dataset.pid, parseInt(ir.dataset.i, 10)); return; }
         const ad = e.target.closest(".jd-add");
         if (ad) { openMedSheet(ad.dataset.pid, null, null); return; }
         const rw = e.target.closest(".jd-row");
@@ -1982,6 +2011,90 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       document.getElementById("med-sheet").addEventListener("click", (e) => { if (e.target.id === "med-sheet") closeMedSheet(); });
       document.querySelectorAll("#ms-types button").forEach((b) => b.addEventListener("click", () => msSetType(b.dataset.g)));
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMedSheet(); });
+
+      const isx = { pid: null, i: null, old: "" };
+      const isVal = (id) => document.getElementById(id).value.trim();
+
+      function openIstSheet(pid, i) {
+        const p = jdData.find((x) => String(x.id) === String(pid));
+        if (!p) return;
+        const arr = (p.form_data || {}).istimewa || [];
+        const isEdit = i !== null && !isNaN(i);
+        const r = isEdit ? arr[i] : null;
+        isx.pid = p.id; isx.i = isEdit ? i : null; isx.old = r ? String(r.ket || "").trim() : "";
+        document.getElementById("is-title").textContent = isEdit ? "Edit Hal Istimewa" : "Tambah Hal Istimewa";
+        document.getElementById("is-sub").textContent = p.nama_pasien || "-";
+        document.getElementById("is-del").style.display = isEdit ? "block" : "none";
+        document.getElementById("is-jam").value = r ? r.jam || "" : "";
+        document.getElementById("is-ket").value = r ? r.ket || "" : "";
+        document.getElementById("is-paraf").value = r ? r.paraf || "" : "";
+        const tt = document.getElementById("toast");
+        if (tt) tt.classList.remove("show");
+        document.getElementById("ist-sheet").classList.add("open");
+        setTimeout(() => document.getElementById("is-ket").focus(), 50);
+      }
+
+      function closeIstSheet() { document.getElementById("ist-sheet").classList.remove("open"); }
+
+      async function isCommit(mutator, okMsg) {
+        const btns = document.querySelectorAll("#ist-sheet .ms-actions button");
+        btns.forEach((b) => (b.disabled = true));
+        try {
+          const url = `${TABLE_ENDPOINT}?id=eq.${encodeURIComponent(isx.pid)}`;
+          const r0 = await fetch(url + "&select=form_data", { method: "GET", headers: getSupaHeaders() });
+          if (!r0.ok) throw new Error("HTTP " + r0.status);
+          const got = await r0.json();
+          if (!got.length) throw new Error("Data pasien tidak ditemukan, muat ulang halaman.");
+          const fd = got[0].form_data || {};
+          const arr = (fd.istimewa = Array.isArray(fd.istimewa) ? fd.istimewa : []);
+          mutator(arr);
+          const stamp = new Date().toISOString();
+          const rp = await fetch(url, { method: "PATCH", headers: getSupaHeaders("return=representation"), body: JSON.stringify({ form_data: fd, updated_at: stamp }) });
+          if (!rp.ok) throw new Error(`HTTP ${rp.status}: ${await rp.text()}`);
+          const p = jdData.find((x) => String(x.id) === String(isx.pid));
+          if (p) { p.form_data = fd; p.updated_at = stamp; }
+          jdKeep = new Set(Array.from(document.querySelectorAll(".jd-card.open")).map((c) => c.dataset.pid));
+          closeIstSheet();
+          renderJadwal();
+          showToast(okMsg);
+        } catch (err) {
+          alert("Gagal menyimpan hal istimewa:\n" + err.message);
+        } finally {
+          btns.forEach((b) => (b.disabled = false));
+        }
+      }
+
+      function isFind(arr) {
+        let i = isx.i;
+        if (!arr[i] || String(arr[i].ket || "").trim() !== isx.old) i = arr.findIndex((x) => x && String(x.ket || "").trim() === isx.old);
+        if (i < 0) throw new Error("Hal istimewa tidak ditemukan (data sudah berubah), muat ulang halaman.");
+        return i;
+      }
+
+      function saveIst() {
+        const f = { jam: isVal("is-jam"), ket: isVal("is-ket"), paraf: isVal("is-paraf") };
+        if (!f.ket) { alert("Hal istimewa wajib diisi."); return; }
+        const isEdit = isx.i !== null;
+        isCommit((arr) => {
+          if (isEdit) { Object.assign(arr[isFind(arr)], f); return; }
+          const empty = arr.findIndex((x) => !x || ![x.jam, x.ket, x.paraf].some((v) => String(v || "").trim()));
+          if (empty >= 0) arr[empty] = f;
+          else if (arr.length < MAX_ROWS.ISTIMEWA) arr.push(f);
+          else throw new Error("Daftar hal istimewa sudah penuh (" + MAX_ROWS.ISTIMEWA + " baris).");
+        }, "Hal istimewa " + (isEdit ? "diperbarui" : "ditambahkan"));
+      }
+
+      function deleteIst() {
+        if (!confirm("Hapus hal istimewa ini dari pasien ini?")) return;
+        isCommit((arr) => { arr.splice(isFind(arr), 1); if (!arr.length) arr.push({ jam: "", ket: "", paraf: "" }); }, "Hal istimewa dihapus");
+      }
+
+      document.getElementById("is-save").addEventListener("click", saveIst);
+      document.getElementById("is-del").addEventListener("click", deleteIst);
+      document.getElementById("is-cancel").addEventListener("click", closeIstSheet);
+      document.getElementById("is-x").addEventListener("click", closeIstSheet);
+      document.getElementById("ist-sheet").addEventListener("click", (e) => { if (e.target.id === "ist-sheet") closeIstSheet(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeIstSheet(); });
 
       function hasIst(p) {
         const a = p && p.form_data && p.form_data.istimewa;
