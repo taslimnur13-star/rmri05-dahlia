@@ -806,18 +806,43 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 .jd-ir .jd-edit svg{width:15px;height:15px;stroke:#8a5a00}
 .jd-none{opacity:.7;font-size:13px}
 .jd-add-ist{width:100%;margin-top:8px;background:rgba(255,255,255,.65);color:#8a5a00;border:1.5px dashed #e0c25a;border-radius:16px;padding:10px;font-size:13px;font-weight:700;font-family:inherit}
+
+.km-hint{font-size:12.5px;color:#58757b;margin:0 4px 12px}
+.km-card{cursor:pointer;transition:.15s;-webkit-tap-highlight-color:transparent}
+.km-card:active{transform:scale(.98)}
+.km-add{display:flex;align-items:center;justify-content:center;border:1.5px dashed #7fcfc4;border-radius:12px;padding:6px 8px;font-size:11.5px;font-weight:700;color:#0e7a7a;background:#f4faf9}
+.km-oth{background:#fff;border:1.5px solid #f0d36b;color:#6b4f00;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;font-family:inherit;margin:4px 4px 0 0}
+#rs-x{width:36px;height:36px;border-radius:50%;background:#eef4f3;color:var(--ink);padding:0;font-size:14px}
+#rs-beds{margin-top:10px}
+#rs-beds i{width:34px;height:22px;border-radius:8px}
+.rs-list{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.rs-pt{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:#f4faf9;border:1.5px solid #dcebe9;cursor:pointer}
+.rs-pt:active{background:#e3f2ef}
+.rs-no{width:40px;height:40px;border-radius:14px;background:var(--dark);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;flex-shrink:0}
+.rs-info{flex:1;min-width:0}
+.rs-info b{display:block;font-size:14.5px;font-weight:700;text-transform:uppercase;word-break:break-word}
+.rs-info span{display:block;font-size:12px;color:#6b8790;margin-top:2px;word-break:break-word}
+.rs-empty{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;border:1.5px dashed #7fcfc4;background:#fff;color:#0e7a7a;font-weight:700;font-size:13.5px;cursor:pointer}
+.rs-empty:active{background:#e7f4f2}
+.rs-empty .rs-no{background:#e7f4f2;color:#0e7a7a;font-size:22px}
+.rs-empty.over{border-color:#f0a8b3;color:#c2273d}
+.rs-empty.over .rs-no{background:#fde2e6;color:#c2273d}
+.rs-note{font-size:12.5px;color:#6b8790;text-align:center;padding:2px 0}
+.jd-row.nm{padding:8px 0}
+.jd-row.nm .jd-ico{min-width:44px;height:44px;font-size:20px;border-radius:15px}
+.jd-row.nm .jd-main b{font-size:15.5px}
 </style>
 </head>
 <body>
   <div class="app">
     <nav class="rail tabbar">
-      <button type="button" id="nav-form" class="cur"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><span>Form</span></button>
+      <button type="button" id="nav-kamar" class="cur"><svg viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 14h18v5"/><path d="M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5"/><circle cx="7" cy="10.5" r="1.7"/></svg><span>Kamar</span></button>
       <button type="button" id="nav-jadwal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M8 3v4M16 3v4M3.5 10h17M9.5 15l2 2 3.5-4"/></svg><span>Jadwal</span></button>
       <button type="button" id="btn-open-list"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3.2 2.5-5 5.5-5s5.5 1.8 5.5 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M18 14.4c1.8.6 2.8 2.2 2.8 4.6"/></svg><span>Pasien</span></button>
-      <button type="button" id="nav-kamar"><svg viewBox="0 0 24 24"><path d="M3 19V6"/><path d="M3 14h18v5"/><path d="M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5"/><circle cx="7" cy="10.5" r="1.7"/></svg><span>Kamar</span></button>
+      <button type="button" id="nav-form"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><span>Form</span></button>
       <button type="button" id="btn-clear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/></svg><span>Baru</span></button>
     </nav>
-    <main class="main">
+    <main class="main v-kamar">
       <header class="hero">
         <div class="hero-top"><div class="logo"><i>+</i><span>RMRI 05.00</span></div><div class="chip"><i>RS</i><span>RSUD dr. Abdul Rivai</span></div></div>
         <div class="hero-body"><div><p>Halo, Perawat 👋</p><h1>Siap mengisi implementasi keperawatan?</h1></div><div class="hero-doc">👩‍⚕️</div></div>
@@ -842,6 +867,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       <section id="view-kamar" class="jd">
         <div class="jd-top"><div><h1>Ketersediaan Kamar</h1><p id="km-sub"></p></div><button type="button" id="km-refresh" aria-label="Muat ulang">↻</button></div>
         <div class="jd-chips" id="km-chips"></div>
+        <div class="km-hint">Ketuk kamar untuk edit pasien atau tambah pasien baru.</div>
         <div class="jd-wrap" id="km-list"></div>
       </section>
       <section id="patient-modal" class="pv">
@@ -1071,6 +1097,14 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
   </div>
 
   </div></main></div>
+
+  <div class="ms-back" id="room-sheet">
+    <div class="ms-box">
+      <div class="ms-head"><div><h3 id="rs-title">Kamar</h3><p id="rs-sub"></p></div><button type="button" id="rs-x" aria-label="Tutup">✕</button></div>
+      <div class="km-beds" id="rs-beds"></div>
+      <div class="rs-list" id="rs-list"></div>
+    </div>
+  </div>
 
   <div class="ms-back" id="ist-sheet">
     <div class="ms-box">
@@ -1361,6 +1395,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           if (typeof window.goStep === "function") window.goStep(1);
           setStatus((dupHit ? "Diperbarui (" : "Tersimpan (") + savedLabel + "). Form kosong, siap untuk pasien baru.", "ok");
           showToast(dupHit ? "No. RM sama: data " + savedLabel + " diperbarui" : "Data " + savedLabel + " berhasil disimpan");
+          if (returnTo === "kamar") { returnTo = null; showView("kamar"); }
         } catch (err) {
           console.error(err);
           setStatus("Gagal simpan: cek tabel/RLS Supabase", "err");
@@ -1559,6 +1594,13 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         return { id: p.id, nama: p.nama_pasien || fd.namaPasien || "-", ruang, dokter: [fd.dokter, fd.konsulen1, fd.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + "), rows, ist };
       }
 
+      function jdUniq(rows) {
+        const seen = new Set(), out = [];
+        rows.forEach((r) => { const k = r.g + ":" + r.mi; if (!seen.has(k)) { seen.add(k); out.push(r); } });
+        const ti = (g) => Object.keys(JD_TYPES).indexOf(g);
+        return out.sort((a, b) => ti(a.g) - ti(b.g) || a.mi - b.mi);
+      }
+
       function renderJadwal() {
         const keep = jdKeep;
         jdKeep = null;
@@ -1566,13 +1608,13 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         const pts = jdData.map(jdBuild).filter((pt) => pt.rows.length || pt.ist.length);
         const cnt = { all: 0 };
         JD_SHIFTS.forEach(([k]) => (cnt[k] = 0));
-        pts.forEach((pt) => pt.rows.forEach((r) => { if (r.shift) { cnt[r.shift]++; cnt.all++; } }));
+        pts.forEach((pt) => { cnt.all += new Set(pt.rows.map((r) => r.g + ":" + r.mi)).size; pt.rows.forEach((r) => { if (r.shift) cnt[r.shift]++; }); });
         const chips = [["all", "Semua"]].concat(JD_SHIFTS.filter(([k]) => k !== "extra" || cnt.extra > 0));
         if (!chips.some((c) => c[0] === jdFilter)) jdFilter = "all";
         document.getElementById("jd-chips").innerHTML = chips.map(([k, lab]) => '<button type="button" data-f="' + k + '" class="' + (k === jdFilter ? "on" : "") + '">' + lab + " (" + cnt[k] + ")</button>").join("");
 
         const vis = pts
-          .map((pt) => ({ pt, rows: jdFilter === "all" ? pt.rows : pt.rows.filter((r) => r.shift === jdFilter || r.shift === null) }))
+          .map((pt) => ({ pt, rows: jdFilter === "all" ? jdUniq(pt.rows) : pt.rows.filter((r) => r.shift === jdFilter || r.shift === null) }))
           .filter((x) => x.rows.length || (jdFilter === "all" && x.pt.ist.length));
         if (!vis.length) {
           list.innerHTML = '<div class="jd-empty">' + (pts.length ? "Tidak ada obat pada shift ini." : "Belum ada data pasien tersimpan.") + "</div>";
@@ -1585,8 +1627,8 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           const rowsHtml = x.rows.map((r) => {
             const ty = JD_TYPES[r.g];
             const sh = r.shift ? JD_SHIFTS.find((s2) => s2[0] === r.shift)[1] : "";
-            return '<div class="jd-row ' + ty.cls + '" data-pid="' + escHtml(String(pt.id)) + '" data-g="' + r.g + '" data-mi="' + r.mi + '"><div class="jd-ico">' + ty.ico + '</div><div class="jd-main"><b>' + escHtml(r.nama) + "</b>" +
-              (r.dosis ? '<div class="jd-dose">' + escHtml(r.dosis) + "</div>" : "") + '<div class="jd-sub"><span class="t">' + ty.label + "</span>" + (sh ? " · " + sh : "") + '</div></div><span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></div>';
+            return '<div class="jd-row ' + (jdFilter === "all" ? "nm " : "") + ty.cls + '" data-pid="' + escHtml(String(pt.id)) + '" data-g="' + r.g + '" data-mi="' + r.mi + '"><div class="jd-ico">' + ty.ico + '</div><div class="jd-main"><b>' + escHtml(r.nama) + "</b>" +
+              (jdFilter === "all" ? "" : (r.dosis ? '<div class="jd-dose">' + escHtml(r.dosis) + "</div>" : "") + '<div class="jd-sub"><span class="t">' + ty.label + "</span>" + (sh ? " · " + sh : "") + "</div>") + '</div><span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></div>';
           }).join("");
           const PEN = '<span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>';
           const pidAttr = escHtml(String(pt.id));
@@ -1619,6 +1661,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         document.getElementById("nav-jadwal").classList.toggle("cur", v === "jadwal");
         document.getElementById("btn-open-list").classList.toggle("cur", v === "pasien");
         document.getElementById("nav-kamar").classList.toggle("cur", v === "kamar");
+        if (v !== "form") returnTo = null;
         if (showView._v !== v) window.scrollTo(0, 0);
         showView._v = v;
         if (v === "jadwal") loadJadwal();
@@ -1630,6 +1673,8 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       const KM_ROOMS = [["K1", 2], ["K2", 2], ["K3", 2], ["K4", 2], ["K5", 2], ["K6", 2], ["K7", 2], ["K8", 2], ["K9", 4], ["K10", 4], ["K11", 4], ["K12", 4], ["Iso A", 2], ["Iso B", 2]];
       let kmData = [];
       let kmFilter = "all";
+      let kmRooms = [];
+      let returnTo = null;
       const kmKey = (v) => {
         let k = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (k.startsWith("ISOLASI")) k = "ISO" + k.slice(7);
@@ -1645,7 +1690,8 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           const raw = (String(fd.ruangKelas || "").split("/")[0] || "").trim();
           const nm = p.nama_pasien || fd.namaPasien || "-";
           const k = kmKey(raw);
-          if (occ[k]) occ[k].push(nm); else other.push(nm + (raw ? " (" + raw + ")" : " (tanpa ruang)"));
+          const info = { id: p.id, nama: nm, rm: p.no_rm || fd.noRm || "", kelas: (String(fd.ruangKelas || "").split("/")[1] || "").trim(), dokter: [fd.dokter, fd.konsulen1, fd.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + ") };
+          if (occ[k]) occ[k].push(info); else other.push({ id: p.id, label: nm + (raw ? " (" + raw + ")" : " (tanpa ruang)") });
         });
         let totalBed = 0, freeBed = 0;
         const rooms = KM_ROOMS.map(([n, b]) => {
@@ -1653,6 +1699,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           totalBed += b; freeBed += free;
           return { n, b, o, free, over: Math.max(0, o.length - b) };
         });
+        kmRooms = rooms;
         const nFree = rooms.filter((r) => r.free > 0).length;
         document.getElementById("km-sub").textContent = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" }) + " · " + freeBed + " bed kosong dari " + totalBed;
         const counts = { all: rooms.length, free: nFree, full: rooms.length - nFree };
@@ -1662,17 +1709,17 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           const st = r.over ? ["full", "Lebih " + r.over] : r.free === 0 ? ["full", "Penuh"] : r.free === r.b ? ["", "Kosong"] : ["part", "Sisa " + r.free];
           let beds = "";
           for (let i = 0; i < r.b; i++) beds += '<i class="' + (i < r.o.length ? "on" : "") + '"></i>';
-          return '<div class="km-card' + (r.free === 0 ? " full" : "") + '"><div class="km-top"><b>' + escHtml(r.n) + '</b><span class="km-pill ' + st[0] + '">' + st[1] + '</span></div><div class="km-beds">' + beds + '</div><div class="km-cap">' + r.b + " Bed · terisi " + r.o.length + "</div>" +
-            (r.o.length ? '<div class="km-pts">' + r.o.map((n) => "<span>" + escHtml(String(n).toUpperCase()) + "</span>").join("") + "</div>" : "") + "</div>";
+          return '<div class="km-card' + (r.free === 0 ? " full" : "") + '" data-r="' + escHtml(r.n) + '"><div class="km-top"><b>' + escHtml(r.n) + '</b><span class="km-pill ' + st[0] + '">' + st[1] + '</span></div><div class="km-beds">' + beds + '</div><div class="km-cap">' + r.b + " Bed · terisi " + r.o.length + "</div>" +
+            (r.o.length ? '<div class="km-pts">' + r.o.map((n) => "<span>" + escHtml(String(n.nama).toUpperCase()) + "</span>").join("") + "</div>" : "") + (r.free > 0 ? '<div class="km-add">＋ Tambah pasien</div>' : "") + "</div>";
         };
         document.getElementById("km-list").innerHTML = (vis.length ? '<div class="km-grid">' + vis.map(card).join("") + "</div>" : '<div class="jd-empty">Tidak ada kamar pada filter ini.</div>') +
-          (other.length ? '<div class="km-other"><b>' + other.length + " pasien di luar daftar kamar:</b> " + escHtml(other.join(", ")) + "</div>" : "");
+          (other.length ? '<div class="km-other"><b>' + other.length + " pasien di luar daftar kamar (ketuk untuk edit):</b><br>" + other.map((o) => '<button type="button" class="km-oth" data-id="' + escHtml(String(o.id)) + '">' + escHtml(o.label) + "</button>").join("") + "</div>" : "");
       }
 
       async function loadKamar() {
         document.getElementById("km-list").innerHTML = '<div class="jd-empty">Mengambil data kamar...</div>';
         try {
-          const res = await fetch(`${TABLE_ENDPOINT}?select=id,nama_pasien,form_data&order=updated_at.desc&limit=500`, { method: "GET", headers: getSupaHeaders() });
+          const res = await fetch(`${TABLE_ENDPOINT}?select=id,no_rm,nama_pasien,form_data&order=updated_at.desc&limit=500`, { method: "GET", headers: getSupaHeaders() });
           if (!res.ok) throw new Error("HTTP " + res.status);
           kmData = await res.json();
           renderKamar();
@@ -1680,6 +1727,78 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           document.getElementById("km-list").innerHTML = '<div class="jd-empty err">Gagal memuat data kamar: ' + escHtml(err.message) + "</div>";
         }
       }
+
+      /* ===== Kamar: ketuk kamar -> edit pasien / tambah pasien baru ===== */
+      const rsx = { name: "" };
+      const PEN_SVG = '<span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>';
+
+      function openRoomSheet(name) {
+        const r = kmRooms.find((x) => x.n === name);
+        if (!r) return;
+        rsx.name = r.n;
+        document.getElementById("rs-title").textContent = r.n;
+        document.getElementById("rs-sub").textContent = r.b + " bed · terisi " + r.o.length + (r.over ? " · lebih " + r.over : r.free > 0 ? " · sisa " + r.free : " · penuh");
+        let beds = "";
+        for (let i = 0; i < r.b; i++) beds += '<i class="' + (i < r.o.length ? "on" : "") + '"></i>';
+        document.getElementById("rs-beds").innerHTML = beds;
+        let html = r.o.map((p, i) => '<div class="rs-pt" data-id="' + escHtml(String(p.id)) + '"><div class="rs-no">' + (i + 1) + '</div><div class="rs-info"><b>' + escHtml(p.nama) + "</b><span>" + escHtml(["RM " + (p.rm || "-"), p.kelas ? "Kelas " + p.kelas : "", p.dokter].filter(Boolean).join(" · ")) + "</span></div>" + PEN_SVG + "</div>").join("");
+        for (let i = r.o.length; i < r.b; i++) html += '<div class="rs-empty" data-add="1"><div class="rs-no">＋</div><div>Bed ' + (i + 1) + " kosong · tambah pasien</div></div>";
+        if (r.free === 0) html += '<div class="rs-note">Semua bed terisi.</div><div class="rs-empty over" data-add="1" data-over="1"><div class="rs-no">＋</div><div>Tambah tetap (melebihi kapasitas)</div></div>';
+        document.getElementById("rs-list").innerHTML = html;
+        const tt = document.getElementById("toast");
+        if (tt) tt.classList.remove("show");
+        document.getElementById("room-sheet").classList.add("open");
+      }
+
+      function closeRoomSheet() { document.getElementById("room-sheet").classList.remove("open"); }
+
+      function editPatientFromRoom(id) {
+        closeRoomSheet();
+        showView("form");
+        if (typeof window.goStep === "function") window.goStep(1);
+        loadPatientById(id);
+        returnTo = "kamar";
+      }
+
+      function startNewInRoom(name) {
+        const r = kmRooms.find((x) => x.n === name);
+        const kls = r ? ((r.o.find((p) => p.kelas) || {}).kelas || "") : "";
+        closeRoomSheet();
+        currentRecordId = null;
+        Object.keys(state).forEach((k) => { if (typeof state[k] === "string") state[k] = ""; });
+        state.hariTanggal = getAutoIndoDate();
+        state.istimewa = [{ jam: "", ket: "", paraf: "" }];
+        state.meds = { INFUS: [createEmptyMed()], INJEKSI: [createEmptyMed()], ORAL: [createEmptyMed()] };
+        state.ruangKelas = name + (kls ? " / " + kls : "");
+        syncInputs();
+        buildAllDynamicForms();
+        if (typeof window.goStep === "function") window.goStep(1);
+        const hint = document.querySelector(".rm-hint");
+        if (hint) hint.hidden = true;
+        showView("form");
+        returnTo = "kamar";
+        setStatus("Pasien baru untuk kamar " + name + " (Ruang/Kelas terisi otomatis)", "");
+      }
+
+      document.getElementById("km-list").addEventListener("click", (e) => {
+        const o = e.target.closest(".km-oth");
+        if (o) { editPatientFromRoom(o.dataset.id); return; }
+        const c = e.target.closest(".km-card");
+        if (c) openRoomSheet(c.dataset.r);
+      });
+      document.getElementById("rs-list").addEventListener("click", (e) => {
+        const ad = e.target.closest("[data-add]");
+        if (ad) {
+          if (ad.dataset.over && !confirm("Kamar " + rsx.name + " sudah penuh. Tetap tambah pasien baru?")) return;
+          startNewInRoom(rsx.name);
+          return;
+        }
+        const pt = e.target.closest(".rs-pt");
+        if (pt) editPatientFromRoom(pt.dataset.id);
+      });
+      document.getElementById("rs-x").addEventListener("click", closeRoomSheet);
+      document.getElementById("room-sheet").addEventListener("click", (e) => { if (e.target.id === "room-sheet") closeRoomSheet(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeRoomSheet(); });
       document.getElementById("nav-kamar").addEventListener("click", () => showView("kamar"));
       document.getElementById("km-refresh").addEventListener("click", loadKamar);
       document.getElementById("km-chips").addEventListener("click", (e) => {
@@ -2842,6 +2961,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       syncInputs();
       buildAllDynamicForms();
       renderOverlay();
+      showView("kamar");
     })();
   </script>
 <script>
