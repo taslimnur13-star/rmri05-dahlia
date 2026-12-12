@@ -2982,4 +2982,1351 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 })();
 </script>
 </body>
+  <!-- ==================== RMRI 05.00 AUTO PASTE ADDON v1.0.0 ==================== -->
+<style>
+  @media print {
+    #rmri-autopaste-root { display: none !important; }
+  }
+</style>
+<script id="rmri-autopaste-script">
+(function () {
+  'use strict';
+
+  const ROOT_ID = 'rmri-autopaste-root';
+  const MAX_MEDS = { INFUS: 5, INJEKSI: 11, ORAL: 10 };
+
+  // =========================================================================
+  // 1. PARSER 1 — IDENTITAS PASIEN (FORMAT NUHA 10.6.0.6 & CATATAN BEBAS)
+  // =========================================================================
+
+  const INDO_MONTHS = {
+    jan: '01', januari: '01', feb: '02', februari: '02', peb: '02',
+    mar: '03', maret: '03', apr: '04', april: '04', mei: '05', may: '05',
+    jun: '06', juni: '06', jul: '07', juli: '07', agu: '08', ags: '08', agustus: '08', aug: '08',
+    sep: '09', sept: '09', september: '09', okt: '10', oktober: '10', oct: '10',
+    nov: '11', nop: '11', november: '11', des: '12', desember: '12', dec: '12',
+  };
+
+  function cleanStr(s) {
+    return String(s || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function normalizeRm6(rawDigits) {
+    const digits = String(rawDigits || '').replace(/\D/g, '');
+    if (!digits) return '';
+    // NUHA memakai 9 digit dengan nol di depan (mis. 000402967 -> 402967 untuk RMRI 05.00 6 digit)
+    return digits.length > 6 ? digits.slice(-6) : digits;
+  }
+
+  function parseDateTo8Digits(str) {
+    const s = cleanStr(str);
+    if (!s) return '';
+    // DD/MM/YYYY atau DD-MM-YYYY atau DD.MM.YYYY
+    let m = s.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/);
+    if (m) {
+      const dd = m[1].padStart(2, '0');
+      const mm = m[2].padStart(2, '0');
+      const yyyy = m[3];
+      if (+mm >= 1 && +mm <= 12 && +dd >= 1 && +dd <= 31) return `${dd}${mm}${yyyy}`;
+    }
+    // YYYY-MM-DD
+    m = s.match(/\b(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})\b/);
+    if (m) {
+      const yyyy = m[1];
+      const mm = m[2].padStart(2, '0');
+      const dd = m[3].padStart(2, '0');
+      if (+mm >= 1 && +mm <= 12 && +dd >= 1 && +dd <= 31) return `${dd}${mm}${yyyy}`;
+    }
+    // DD Bulan YYYY (mis. 03 Juli 1972 / 16 Mar 1992)
+    m = s.match(/\b(\d{1,2})\s+([a-zA-Z]+)\s+(\d{4})\b/);
+    if (m) {
+      const mm = INDO_MONTHS[m[2].toLowerCase()];
+      if (mm) return `${m[1].padStart(2, '0')}${mm}${m[3]}`;
+    }
+    // Sudah 8 digit DDMMYYYY
+    m = s.match(/\b(\d{8})\b/);
+    if (m) {
+      const dd = +m[1].slice(0, 2);
+      const mm = +m[1].slice(2, 4);
+      const yyyy = +m[1].slice(4, 8);
+      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yyyy >= 1900 && yyyy <= 2100) return m[1];
+    }
+    return '';
+  }
+
+  function normalizeKelas(raw, allowBareDigit = false) {
+    const s = cleanStr(raw).toUpperCase();
+    if (!s) return '';
+    if (/\bVVIP\b/.test(s)) return 'VVIP';
+    if (/\bVIP\b/.test(s)) return 'VIP';
+    if (/\b(?:KELAS|KLS)\s*(?:3|III)\b/.test(s) || /\bIII\b/.test(s)) return 'III';
+    if (/\b(?:KELAS|KLS)\s*(?:2|II)\b/.test(s) || /\bII\b/.test(s)) return 'II';
+    if (/\b(?:KELAS|KLS)\s*(?:1|I)\b/.test(s) || /(?:^|\/)\s*I\s*$/.test(s)) return 'I';
+    if (allowBareDigit) {
+      if (/\b3\b/.test(s)) return 'III';
+      if (/\b2\b/.test(s)) return 'II';
+      if (/\b1\b/.test(s)) return 'I';
+    }
+    return '';
+  }
+
+  function normalizeRoom(raw) {
+    const s = cleanStr(raw);
+    if (!s) return '';
+    // Isolasi A / Iso A / Isolasi B / Iso B
+    let m = s.match(/\b(?:isolasi|iso)\s*([ab])\b/i);
+    if (m) return 'Iso ' + m[1].toUpperCase();
+    // Explicit K1..K12
+    m = s.match(/\bk(?:amar)?\s*\.?\s*(\d{1,2})\b/i);
+    if (m && +m[1] >= 1 && +m[1] <= 12) return 'K' + parseInt(m[1], 10);
+    // NUHA format: "Dahlia / Dahlia 2 - 1" atau "Dahlia 10 - 2" -> K2 / K10
+    m = s.match(/\bdahlia\s*(\d{1,2})\b/i);
+    if (m && +m[1] >= 1 && +m[1] <= 12) return 'K' + parseInt(m[1], 10);
+    // Generic "Ruang 5" / "R.5"
+    m = s.match(/\b(?:ruang(?:an)?|r\.?)\s*(\d{1,2})\b/i);
+    if (m && +m[1] >= 1 && +m[1] <= 12) return 'K' + parseInt(m[1], 10);
+    return '';
+  }
+
+  function parseIdentityText(rawText) {
+    const res = {
+      namaPasien: '',
+      noRm: '',
+      tglLahir: '',
+      jk: '',
+      dokter: '',
+      konsulen1: '',
+      konsulen2: '',
+      ruangKelas: '',
+      tim: '',
+      ketuaTim: '',
+    };
+    if (!rawText || !String(rawText).trim()) return res;
+
+    const text = String(rawText).replace(/\r\n/g, '\n').replace(/\u00a0/g, ' ');
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+
+    // 1. Cek baris header NUHA: "RUSDIANSYAH / 000402967 / 6403020307720001 / #45669 / LAKI-LAKI"
+    for (const line of lines) {
+      const nuhaHdr = line.match(/^([A-Za-z][A-Za-z .',-]{1,60}?)\s*\/\s*(\d{5,12})\s*(?:\/|$)/);
+      if (nuhaHdr && !/^(?:dpjp|spesialis|tgl|tanggal|ruangan|asuransi|billing|los|kelas)/i.test(nuhaHdr[1])) {
+        res.namaPasien = cleanStr(nuhaHdr[1]);
+        res.noRm = normalizeRm6(nuhaHdr[2]);
+        if (/\blaki\s*-?\s*laki\b/i.test(line)) res.jk = 'L';
+        else if (/\bperempuan\b/i.test(line)) res.jk = 'P';
+        break;
+      }
+    }
+
+    // 2. Nama Pasien (label eksplisit atau baris pertama kartu NUHA)
+    if (!res.namaPasien) {
+      const mNama = text.match(/(?:^|\n)\s*(?:nama(?:\s*pasien)?|pasien|px)\s*[:=-]\s*([^\n|;]+)/i);
+      if (mNama) {
+        res.namaPasien = cleanStr(mNama[1].split(/\s*\/\s*/)[0]);
+      } else if (lines.length > 0) {
+        const first = lines[0];
+        if (
+          !/^(?:no\.?\s*rm|rm\b|dpjp|dokter|spesialis|tgl|tanggal|ruang|kamar|asuransi|bpjs|billing|los|dr\.|jenis|jk\b|tim\b|ketua|katim|diagnos)/i.test(first) &&
+          !/^\d{4,}/.test(first) &&
+          first.length <= 60
+        ) {
+          res.namaPasien = cleanStr(first.split(/\s*\/\s*/)[0]);
+        }
+      }
+    }
+
+    // 3. No. RM (6 digit akhir)
+    if (!res.noRm) {
+      const mRm = text.match(/(?:no\.?\s*rm|rekam\s*medis|\brm)\s*[:=#-]?\s*(\d{4,12})\b/i);
+      if (mRm) {
+        res.noRm = normalizeRm6(mRm[1]);
+      } else {
+        // Kartu kiri NUHA baris ke-2: "000328464 / 01/07/1969 / 57 th 5 bl 8 hr"
+        for (const line of lines) {
+          const mCard = line.match(/^(\d{6,10})\s*\/\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4})/);
+          if (mCard) {
+            res.noRm = normalizeRm6(mCard[1]);
+            if (!res.tglLahir) res.tglLahir = parseDateTo8Digits(mCard[2]);
+            break;
+          }
+        }
+      }
+    }
+
+    // 4. Tanggal Lahir (8 digit DDMMYYYY — hindari Tgl Masuk)
+    if (!res.tglLahir) {
+      const mTgl = text.match(/(?:tgl\.?\s*lahir|tanggal\s*lahir|ttl|lahir)\s*[:=-]\s*([^\n]+)/i);
+      if (mTgl) {
+        res.tglLahir = parseDateTo8Digits(mTgl[1]);
+      } else {
+        for (const line of lines) {
+          if (/(?:tgl\.?\s*masuk|tanggal\s*masuk|masuk)/i.test(line)) continue;
+          const d8 = parseDateTo8Digits(line);
+          if (d8) {
+            res.tglLahir = d8;
+            break;
+          }
+        }
+      }
+    }
+
+    // 5. Jenis Kelamin (L / P)
+    if (!res.jk) {
+      if (/\b(?:laki\s*-?\s*laki|pria)\b/i.test(text) || /(?:jenis\s*kelamin|kelamin|\bjk)\s*[:=-]?\s*l(?:aki)?\b/i.test(text)) {
+        res.jk = 'L';
+      } else if (/\b(?:perempuan|wanita)\b/i.test(text) || /(?:jenis\s*kelamin|kelamin|\bjk)\s*[:=-]?\s*p(?:erempuan)?\b/i.test(text)) {
+        res.jk = 'P';
+      }
+    }
+
+    // 6. Dokter DPJP & Konsulen 1 / 2
+    const dokterList = [];
+    const pushDoc = (val) => {
+      const parts = String(val || '').split(/\s*(?:\+|;|\bdan\b)\s*/i).map(cleanStr).filter(Boolean);
+      for (const p of parts) {
+        if (!dokterList.some((x) => x.toLowerCase() === p.toLowerCase())) dokterList.push(p);
+      }
+    };
+
+    const mDpjp = text.match(/(?:^|\n)\s*(?:dokter\s*dpjp|dpjp|dokter)\s*[:=-]\s*([^\n]+)/i);
+    if (mDpjp) pushDoc(mDpjp[1]);
+
+    const konsulMatches = [...text.matchAll(/(?:^|\n)\s*konsul(?:en)?\s*\d?\s*[:=-]\s*([^\n]+)/gi)];
+    for (const km of konsulMatches) pushDoc(km[1]);
+
+    if (dokterList.length === 0) {
+      // Baris yang diawali "dr." (mis. dari kartu pasien kiri NUHA)
+      for (const line of lines) {
+        if (/^dr\.\s+/i.test(line)) pushDoc(line);
+      }
+    }
+
+    if (dokterList[0]) res.dokter = dokterList[0];
+    if (dokterList[1]) res.konsulen1 = dokterList[1];
+    if (dokterList[2]) res.konsulen2 = dokterList[2];
+
+    // 7. Ruang / Kelas (otomatis cocokkan ke K1..K12 / Iso A / Iso B + Kelas I/II/III/VIP)
+    let room = '';
+    let kelas = '';
+
+    const mRuangLine = text.match(/(?:^|\n)\s*(?:ruangan\s*\/?\s*bed|ruang\s*\/?\s*kelas|ruangan|ruang|kamar|bed)\s*[:=-]\s*([^\n]+)/i);
+    if (mRuangLine) {
+      const rawR = cleanStr(mRuangLine[1]);
+      room = normalizeRoom(rawR);
+      kelas = normalizeKelas(rawR);
+      if (!room && !kelas && rawR) {
+        // Simpan teks apa adanya jika bukan format K1-K12
+        res.ruangKelas = rawR;
+      }
+    }
+    if (!room) {
+      room = normalizeRoom(text);
+    }
+
+    const mAsuransi = text.match(/(?:^|\n)\s*(asuransi|kelas|kls|jaminan)\s*[:=-]\s*([^\n]+)/i);
+    if (!kelas && mAsuransi) {
+      const isKelasLabel = /^(?:kelas|kls)$/i.test(mAsuransi[1]);
+      kelas = normalizeKelas(mAsuransi[2], isKelasLabel);
+    }
+    if (!kelas) {
+      const mKlsAny = text.match(/\b(?:kelas|kls)\s*(?:[1-3]|i{1,3}|v?vip)\b/i);
+      if (mKlsAny) kelas = normalizeKelas(mKlsAny[0]);
+    }
+
+    if (room && kelas) res.ruangKelas = `${room} / ${kelas}`;
+    else if (room) res.ruangKelas = room;
+    else if (kelas && !res.ruangKelas) res.ruangKelas = `/ ${kelas}`;
+
+    // 8. Tim & Ketua Tim (opsional)
+    const mTim = text.match(/(?:^|\n|\s)tim\s*[:=-]?\s*([1-4])\b/i);
+    if (mTim) res.tim = mTim[1];
+
+    const mKatim = text.match(/(?:^|\n)\s*(?:ketua\s*tim|katim)\s*[:=-]\s*([^\n]+)/i);
+    if (mKatim) res.ketuaTim = cleanStr(mKatim[1]);
+
+    return res;
+  }
+
+  // =========================================================================
+  // 2. PARSER 2 — DIAGNOSIS MEDIS
+  // =========================================================================
+
+  function parseDiagnosisText(rawText) {
+    if (!rawText || !String(rawText).trim()) return '';
+    const lines = String(rawText)
+      .replace(/\r\n/g, '\n')
+      .replace(/\u00a0/g, ' ')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const NOISE_HEADERS = /^(?:no\.?|kode|icd(?:-?10)?|diagnos(?:a|is|e)(?:\s*(?:medis|kerja|utama|sekunder|masuk|akhir|banding))?|assessment|penilaian|jenis|tipe|aksi|verifikasi|dokter|waktu|tanggal|keterangan|status)\s*[:=-]?$/i;
+
+    const items = [];
+    for (let line of lines) {
+      // Lewati header tabel jika ter-copy dari tabel NUHA
+      if (NOISE_HEADERS.test(line)) continue;
+      if (/^no\s+kode\s+diagnos/i.test(line) || /^kode\s+diagnos/i.test(line)) continue;
+
+      // Jika baris tabel bertab (mis. "1\tA91\tDengue haemorrhagic fever\tUtama")
+      if (line.includes('\t')) {
+        const cols = line.split('\t').map(cleanStr).filter(Boolean);
+        const filtered = cols.filter(
+          (c) =>
+            !/^\d{1,2}$/.test(c) &&
+            !/^(?:utama|sekunder|primer|kerja|banding|masuk|akhir|terverifikasi|belum)$/i.test(c)
+        );
+        line = filtered.join(' - ');
+      }
+
+      // Bersihkan prefix label/nomor
+      line = line
+        .replace(/^(?:diagnos(?:a|is|e)(?:\s*(?:medis|kerja|utama|sekunder|masuk|akhir))?|dx|dd|assessment|penilaian|utama|sekunder|primer|a)\s*[:=-]\s*/i, '')
+        .replace(/^(?:\d+[.)]\s*|[-*•–—]\s*)+/, '')
+        .trim();
+
+      if (!line || NOISE_HEADERS.test(line)) continue;
+      if (!items.some((x) => x.toLowerCase() === line.toLowerCase())) {
+        items.push(line);
+      }
+    }
+
+    return items.join(' + ');
+  }
+
+  // =========================================================================
+  // 3. PARSER 3 — DAFTAR OBAT (KLASIFIKASI INFUS / INJEKSI / ORAL + DOSIS)
+  // =========================================================================
+
+  const INFUS_RE =
+    /\b(?:ivfd|infus|inf\.?|cairan|tpm|gtt|tetes\s*\/\s*m(?:enit|nt)|fls|flabot|kolf|drip|loading|rehidrasi|nacl\s*0[.,]9|ns\s*0[.,]9|\brl\b|ringer\s*laktat|asering|futrolit|ka-?en|d5%|d10%|dextrose\s*\d|dekstrosa|aminofluid|aminofusin|clinimix|kabiven|albumin|gelofusine|voluven|manitol|mannitol|tutofusin|martos|rd5|wida\s*ns|wida\s*rl)\b/i;
+
+  const INJEKSI_EXPLICIT_RE =
+    /\b(?:inj\.?|injeksi|iv\b|i\.v\.?|im\b|i\.m\.?|sc\b|s\.c\.?|subkutan|amp\b|ampul|vial|bolus|spuit|syringe\s*pump)\b/i;
+
+  const ORAL_EXPLICIT_RE =
+    /\b(?:po\b|p\.o\.?|oral|tab\.?|tablet|kap\.?|kaplet|kapsul|caps?\.?|syr\.?|sirup|syrup|susp\.?|suspensi|puyer|pulv|sachet|sac\b|drop|drops|tetes\b|cth|sendok|salep|krim|cream|gel|nebu(?:le)?|inhaler|spray|suppo|suppositoria|sublingual|\bsl\b)\b/i;
+
+  const INJEKSI_DRUG_HINTS_RE =
+    /\b(?:ceftriaxone|ceftriaxon|cefotaxime|ceftazidime|cefoperazone|meropenem|ampicillin\s*sulbactam|piperacillin|gentamicin|amikacin|vancomycin|ondansetron|ketorolac|metamizole|santagesik|norages|antrain|omeprazole\s*40|pantoprazole\s*40|esomezol|lasix|dexamethasone\s*5|methylprednisolone\s*125|kalnex|phytomenadione|vit\.?\s*k|novorapid|lantus|levemir|sansulin|apidra|ryzodeg|humalog|heparin|lovenox|enoxaparin|fondaparinux|arixtra|nicardipine|dobutamine|dopamine|norepinephrine|vascon|citicoline\s*(?:250|500))\b/i;
+
+  const DOSE_START_RE =
+    /(?:^|\s)((?:s\.?\s*)?\d+(?:[.,]\d+)?\s*(?:x|×|dd)\s*[\d.,/]+|\b(?:tiap|per|setiap|\/)\s*\d+\s*jam\b|\b\d+(?:\s*-\s*\d+)?\s*(?:tpm|gtt|cc\/jam|ml\/jam|tetes\/m(?:enit|nt)?)\b|\b\d+\s*kali\s*sehari\b|\bextra\b|\bbolus\b|\bkp\b|\bk\/p\b|\bprn\b)/i;
+
+  function normalizeSigna(dosis) {
+    let d = cleanStr(dosis);
+    // "S 3 dd 1 tab" / "3 dd 1" -> "3x1 tab" (supaya cocok dengan ⚡ Auto-Jam RMRI 05.00)
+    d = d.replace(/\b(?:s\.?\s*)?(\d+)\s*dd\s*([\d.,/]+)/gi, '$1x$2');
+    // "2 x 1 gr" -> "2x1 gr"
+    d = d.replace(/\b(\d+)\s*[x×]\s*/gi, '$1x');
+    return cleanStr(d);
+  }
+
+  function classifyMedGroup(rawLine, sectionHint) {
+    if (INFUS_RE.test(rawLine)) return 'INFUS';
+    if (ORAL_EXPLICIT_RE.test(rawLine) && !INJEKSI_EXPLICIT_RE.test(rawLine)) return 'ORAL';
+    if (INJEKSI_EXPLICIT_RE.test(rawLine)) return 'INJEKSI';
+    if (sectionHint) return sectionHint;
+    if (INJEKSI_DRUG_HINTS_RE.test(rawLine) && !ORAL_EXPLICIT_RE.test(rawLine)) return 'INJEKSI';
+    return 'ORAL';
+  }
+
+  function splitMedNameAndDose(line) {
+    // Jika baris tabel bertab dari NUHA (mis. "1\tCEFTRIAXONE 1 GR INJ\t2 x 1 gr\tIV")
+    if (line.includes('\t')) {
+      const cols = line
+        .split('\t')
+        .map(cleanStr)
+        .filter((c) => c && !/^\d{1,2}$/.test(c) && !/^(?:aktif|selesai|verifikasi|stop)$/i.test(c));
+      if (cols.length >= 2) {
+        const nama = cols[0].replace(/^(?:r\/|inj\.?|ivfd|infus|inf\.?|po\.?|oral|tab\.?)\s+/i, '').trim();
+        const dosis = normalizeSigna(cols.slice(1).join(' '));
+        return { nama: nama || cols[0], dosis };
+      }
+    }
+
+    // Bersihkan awalan nomor/bullet/R/
+    let cleaned = line
+      .replace(/^(?:\d+[.)]\s*|[-*•–—]\s*|r\/\s*)+/i, '')
+      .trim();
+
+    // Cek posisi awal dosis/frekuensi/laju tetes
+    const mDose = cleaned.match(DOSE_START_RE);
+    if (mDose && typeof mDose.index === 'number') {
+      const idx = mDose.index + (mDose[0].startsWith(' ') ? 1 : 0);
+      let nama = cleaned.slice(0, idx).replace(/[:;\-,]+$/, '').trim();
+      let dosis = normalizeSigna(cleaned.slice(idx));
+
+      // Rapikan awalan tipe pada nama ("Inj. Ceftriaxone" -> "Ceftriaxone", "IVFD NaCl 0.9%" -> "NaCl 0.9%")
+      const hadIv = /\binj\.?\b/i.test(nama);
+      nama = nama.replace(/^(?:ivfd|infus|inf\.?|injeksi|inj\.?|po\.?|p\.o\.?|oral)\s+/i, '').trim();
+      if (hadIv && !/\b(?:iv|im|sc)\b/i.test(dosis)) {
+        dosis = (dosis ? dosis + ' IV' : 'IV').trim();
+      }
+      if (nama) return { nama, dosis };
+    }
+
+    // Fallback: pisahkan dengan " - " atau " : " atau " | "
+    const sep = cleaned.match(/^(.+?)\s*(?::|\||–|—|\s-\s)\s*(.+)$/);
+    if (sep) {
+      const nama = sep[1].replace(/^(?:ivfd|infus|inf\.?|injeksi|inj\.?|po\.?|p\.o\.?|oral)\s+/i, '').trim();
+      return { nama: nama || sep[1].trim(), dosis: normalizeSigna(sep[2]) };
+    }
+
+    return {
+      nama: cleaned.replace(/^(?:ivfd|infus|inf\.?|injeksi|inj\.?|po\.?|p\.o\.?|oral)\s+/i, '').trim() || cleaned,
+      dosis: '',
+    };
+  }
+
+  function parseMedsText(rawText) {
+    const meds = [];
+    if (!rawText || !String(rawText).trim()) return meds;
+
+    const rawLines = String(rawText)
+      .replace(/\r\n/g, '\n')
+      .replace(/\u00a0/g, ' ')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const HEADER_ONLY_RE = /^(?:no\.?|nama\s*obat|obat|terapi|resep|signa|aturan\s*pakai|dosis|rute|jumlah|qty|satuan|aksi|keterangan)\s*[:=-]?$/i;
+
+    let currentSection = '';
+    const mergedLines = [];
+
+    // Gabungkan baris aturan pakai terpisah (mis. baris 1 = "Ceftriaxone 1 gr", baris 2 = "2x1 gr IV")
+    for (const line of rawLines) {
+      if (HEADER_ONLY_RE.test(line)) continue;
+      if (/^no\s+nama\s*obat/i.test(line) || /^nama\s*obat\s+dosis/i.test(line)) continue;
+
+      // Deteksi judul bagian
+      if (/^(?:terapi\s*)?(?:infus|cairan|ivfd)\s*[:=-]?$/i.test(line)) {
+        mergedLines.push({ section: 'INFUS' });
+        continue;
+      }
+      if (/^(?:terapi\s*)?(?:injeksi|inj|parenteral)\s*[:=-]?$/i.test(line)) {
+        mergedLines.push({ section: 'INJEKSI' });
+        continue;
+      }
+      if (/^(?:terapi\s*)?(?:oral|po|tablet|obat\s*oral|oral\s*\/\s*lainnya)\s*[:=-]?$/i.test(line)) {
+        mergedLines.push({ section: 'ORAL' });
+        continue;
+      }
+
+      // Cek apakah baris ini hanya dosis/signa lanjutan dari baris sebelumnya
+      const isDoseContinuation =
+        mergedLines.length > 0 &&
+        !mergedLines[mergedLines.length - 1].section &&
+        !mergedLines[mergedLines.length - 1].text.includes('\t') &&
+        /^(?:s\.?\s*\d+\s*dd|\d+\s*[x×]\s*[\d.,/]|(?:tiap|per)\s*\d+\s*jam|\d+\s*(?:tpm|gtt)|(?:iv|im|sc|po|oral)\b)/i.test(line);
+
+      if (isDoseContinuation) {
+        mergedLines[mergedLines.length - 1].text += ' ' + line;
+      } else {
+        // Jika 1 baris berisi beberapa obat dipisahkan ";"
+        if (!line.includes('\t') && line.includes(';')) {
+          line.split(';').map((x) => x.trim()).filter(Boolean).forEach((seg) => mergedLines.push({ text: seg }));
+        } else {
+          mergedLines.push({ text: line });
+        }
+      }
+    }
+
+    for (const entry of mergedLines) {
+      if (entry.section) {
+        currentSection = entry.section;
+        continue;
+      }
+      const line = entry.text;
+      // Lewati baris label non-obat seperti "Plan:", "P:", "Terapi:"
+      const stripped = line.replace(/^(?:p|plan|terapi(?:\s*obat)?|instruksi(?:\s*obat)?|resep|obat)\s*[:=-]\s*/i, '').trim();
+      if (!stripped) continue;
+
+      const group = classifyMedGroup(stripped, currentSection);
+      const { nama, dosis } = splitMedNameAndDose(stripped);
+      if (!nama) continue;
+
+      meds.push({ group, nama, dosis });
+    }
+
+    return meds;
+  }
+
+  // =========================================================================
+  // 4. OPSIONAL: PEMISAH OTOMATIS JIKA TEMPEL 1 BLOK GABUNGAN SEKALIGUS
+  // =========================================================================
+
+  function splitAllInOneText(rawText) {
+    const idLines = [];
+    const dxLines = [];
+    const medLines = [];
+    let bucket = 'id';
+
+    const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    for (const raw of lines) {
+      const l = raw.trim();
+      if (!l) continue;
+      if (/^(?:diagnos[aei]|dx\b|assessment\b|a\s*:)/i.test(l)) {
+        bucket = 'dx';
+        dxLines.push(l);
+        continue;
+      }
+      if (/^(?:obat|terapi|resep|plan\b|p\s*:|infus|ivfd|injeksi|inj\.?|oral|po\b|r\/)/i.test(l) || DOSE_START_RE.test(l)) {
+        bucket = 'med';
+        medLines.push(l);
+        continue;
+      }
+      if (bucket === 'dx') dxLines.push(l);
+      else if (bucket === 'med') medLines.push(l);
+      else idLines.push(l);
+    }
+
+    return {
+      identitasText: idLines.join('\n'),
+      diagnosisText: dxLines.join('\n'),
+      obatText: medLines.join('\n'),
+    };
+  }
+
+  // =========================================================================
+  // 5. PENGISIAN KE FORM RMRI 05.00 (NATIVE DOM EVENTS + AUTO-JAM)
+  // =========================================================================
+
+  function setInputVal(el, val) {
+    if (!el) return;
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function clickRadioIfNeeded(radioKey, val) {
+    if (!val) return false;
+    const btn = document.querySelector(`[data-radio="${radioKey}"][data-val="${val}"]`);
+    if (!btn) return false;
+    if (!btn.classList.contains('selected')) btn.click();
+    return true;
+  }
+
+  function applyParsedToRmriForm(payload, opts = {}) {
+    const {
+      resetFirst = false,
+      replaceMeds = true,
+      autoJam = true,
+    } = opts;
+
+    const filled = [];
+    const warnings = [];
+
+    // Buka tampilan Form terlebih dahulu
+    const navForm = document.getElementById('nav-form');
+    if (navForm) navForm.click();
+
+    // Simpan ruangKelas yang sudah dipilih dari menu Kamar jika resetFirst OFF
+    const prevRuangKelas = document.querySelector('[data-bind="ruangKelas"]')?.value || '';
+
+    if (resetFirst) {
+      const clearBtn = document.getElementById('btn-clear');
+      if (clearBtn) clearBtn.click();
+    }
+
+    const id = payload.identitas || {};
+    const bindMap = [
+      ['namaPasien', 'Nama Pasien'],
+      ['noRm', 'No. RM'],
+      ['tglLahir', 'Tgl Lahir'],
+      ['dokter', 'DPJP'],
+      ['ruangKelas', 'Ruang/Kelas'],
+      ['ketuaTim', 'Ketua Tim'],
+    ];
+
+    for (const [key, label] of bindMap) {
+      const val = cleanStr(id[key]);
+      if (!val) continue;
+      const el = document.querySelector(`[data-bind="${key}"]`);
+      if (el) {
+        setInputVal(el, val);
+        filled.push(label);
+      }
+    }
+
+    // Jika ruangKelas sebelumnya sudah terisi dari menu Kamar & tidak ada di paste, pertahankan
+    if (!cleanStr(id.ruangKelas) && !resetFirst && prevRuangKelas) {
+      const rkEl = document.querySelector('[data-bind="ruangKelas"]');
+      if (rkEl && !rkEl.value) setInputVal(rkEl, prevRuangKelas);
+    }
+
+    // Konsulen 1 & 2
+    const konsulList = [cleanStr(id.konsulen1), cleanStr(id.konsulen2)].filter(Boolean);
+    if (konsulList.length > 0) {
+      const addKonsulBtn = document.getElementById('btn-add-konsul');
+      konsulList.forEach((kVal, idx) => {
+        const rowEl = document.getElementById('konsul-row' + (idx + 1));
+        if (rowEl && rowEl.hidden && addKonsulBtn && !addKonsulBtn.hidden) {
+          addKonsulBtn.click();
+        }
+        const inp = document.querySelector(`[data-bind="konsulen${idx + 1}"]`);
+        if (inp) {
+          setInputVal(inp, kVal);
+          filled.push(`Konsulen ${idx + 1}`);
+        }
+      });
+    }
+
+    if (id.jk && clickRadioIfNeeded('jk', id.jk)) filled.push(`JK (${id.jk})`);
+    if (id.tim && clickRadioIfNeeded('tim', id.tim)) filled.push(`Tim ${id.tim}`);
+
+    // Diagnosis Medis
+    const dx = cleanStr(payload.diagnosis);
+    if (dx) {
+      const dxEl = document.querySelector('[data-bind="diagnosis"]');
+      if (dxEl) {
+        setInputVal(dxEl, dx);
+        filled.push('Diagnosis');
+      }
+    }
+
+    // Daftar Obat (INFUS, INJEKSI, ORAL)
+    const meds = Array.isArray(payload.meds) ? payload.meds : [];
+    const counts = { INFUS: 0, INJEKSI: 0, ORAL: 0 };
+
+    if (meds.length > 0) {
+      const grouped = { INFUS: [], INJEKSI: [], ORAL: [] };
+      for (const m of meds) {
+        const g = grouped[m.group] ? m.group : 'ORAL';
+        if (cleanStr(m.nama)) grouped[g].push({ nama: cleanStr(m.nama), dosis: cleanStr(m.dosis) });
+      }
+
+      for (const group of ['INFUS', 'INJEKSI', 'ORAL']) {
+        const list = grouped[group];
+        if (!list.length) continue;
+
+        const container = document.getElementById('meds-list-' + group);
+        const addBtn = document.getElementById('btn-add-' + group);
+        if (!container || !addBtn) continue;
+
+        if (replaceMeds) {
+          // Hapus baris ekstra sampai tersisa 1 baris, lalu kosongkan baris #1
+          let guard = 0;
+          while (container.querySelectorAll('.med-row-box').length > 1 && guard < 20) {
+            const delBtn = container.querySelector('.med-row-box .mini-btn.del');
+            if (!delBtn) break;
+            delBtn.click();
+            guard++;
+          }
+          const firstBox = container.querySelector('.med-row-box');
+          if (firstBox) {
+            firstBox.querySelectorAll('input').forEach((inp) => setInputVal(inp, ''));
+          }
+        }
+
+        const maxRows = MAX_MEDS[group];
+        for (const item of list) {
+          // Cari baris kosong pertama atau tambahkan baris baru
+          let boxes = [...container.querySelectorAll('.med-row-box')];
+          let targetIdx = boxes.findIndex((b) => {
+            const topInputs = b.querySelectorAll('.grid-2 input');
+            return topInputs.length >= 2 && !topInputs[0].value.trim() && !topInputs[1].value.trim();
+          });
+
+          if (targetIdx === -1) {
+            if (boxes.length >= maxRows || addBtn.disabled) {
+              warnings.push(`${group} penuh (maks ${maxRows} baris): "${item.nama}" tidak muat.`);
+              continue;
+            }
+            addBtn.click();
+            boxes = [...container.querySelectorAll('.med-row-box')];
+            targetIdx = boxes.length - 1;
+          }
+
+          const box = boxes[targetIdx];
+          if (!box) continue;
+          const topInputs = box.querySelectorAll('.grid-2 input');
+          if (topInputs[0]) setInputVal(topInputs[0], item.nama);
+          if (topInputs[1]) setInputVal(topInputs[1], item.dosis);
+
+          // Klik tombol ⚡ Auto-Jam untuk INJEKSI & ORAL (atau INFUS jika ada interval x / jam)
+          if (autoJam && item.dosis) {
+            const hasSchedule = /(\d+)\s*[x×]|(\d+)\s*jam/i.test(item.dosis);
+            if (group !== 'INFUS' || hasSchedule) {
+              const refreshedBoxes = container.querySelectorAll('.med-row-box');
+              const autoBtn = refreshedBoxes[targetIdx]?.querySelector('.med-row-header .mini-btn:not(.del)');
+              if (autoBtn) autoBtn.click();
+            }
+          }
+          counts[group]++;
+        }
+      }
+    }
+
+    const totalMeds = counts.INFUS + counts.INJEKSI + counts.ORAL;
+    if (totalMeds > 0) {
+      const parts = [];
+      if (counts.INFUS) parts.push(`${counts.INFUS} Infus`);
+      if (counts.INJEKSI) parts.push(`${counts.INJEKSI} Injeksi`);
+      if (counts.ORAL) parts.push(`${counts.ORAL} Oral`);
+      filled.push(`Obat (${parts.join(', ')})`);
+    }
+
+    if (typeof window.goStep === 'function') window.goStep(1);
+
+    return { filled, counts, totalMeds, warnings };
+  }
+
+  // =========================================================================
+  // 6. ANTARMUKA FLOATING BUTTON & DRAWER SHADOW DOM (IPAD SAFARI READY)
+  // =========================================================================
+
+  function mountAutoPasteUI() {
+    if (window.__RMRI_AUTOPASTE_SKIP_MOUNT__) return;
+    if (document.getElementById(ROOT_ID)) return;
+
+    const host = document.createElement('div');
+    host.id = ROOT_ID;
+    document.body.appendChild(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+
+    let activeSeqStep = 1; // 1 = Identitas, 2 = Diagnosis, 3 = Obat
+    let parsedMeds = [];
+
+    const style = document.createElement('style');
+    style.textContent = `
+      :host {
+        all: initial;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+        color: #12343b;
+        font-size: 14px;
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+      .fab {
+        position: fixed;
+        right: 16px;
+        bottom: 86px;
+        z-index: 2147483000;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: linear-gradient(135deg, #27a39b, #0e7a7a);
+        color: #fff;
+        border: none;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font-size: 14px;
+        font-weight: 700;
+        box-shadow: 0 10px 26px rgba(14, 122, 122, 0.42);
+        cursor: pointer;
+        min-height: 46px;
+      }
+      .fab:active { transform: scale(0.97); }
+
+      .drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        height: 100vh;
+        height: 100dvh;
+        width: min(430px, 95vw);
+        background: #f4faf9;
+        border-left: 1px solid #cfe7e3;
+        box-shadow: -10px 0 36px rgba(7, 51, 47, 0.22);
+        z-index: 2147483001;
+        display: none;
+        flex-direction: column;
+      }
+      .drawer.open { display: flex; }
+
+      .hdr {
+        background: linear-gradient(135deg, #27a39b, #0b6f70);
+        color: #fff;
+        padding: 13px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .hdr-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+      .hdr-sub { font-size: 11.5px; opacity: 0.9; margin-top: 2px; }
+      .x-btn {
+        width: 36px; height: 36px; border-radius: 10px;
+        border: none; background: rgba(255,255,255,0.2);
+        color: #fff; font-size: 18px; font-weight: 700; cursor: pointer;
+      }
+
+      .seq-bar {
+        background: #fff;
+        border-bottom: 1px solid #dcebe9;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .seq-steps {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .seq-pill {
+        border: 1.5px solid #d7ece9;
+        background: #f8fcfb;
+        color: #4d6c69;
+        border-radius: 10px;
+        padding: 7px 6px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: center;
+      }
+      .seq-pill.active {
+        border-color: #0e7a7a;
+        background: #e0f2ef;
+        color: #0b4f55;
+      }
+      .seq-pill.done {
+        border-color: #16a34a;
+        background: #dcfce7;
+        color: #166534;
+      }
+
+      .btn-smart-paste {
+        width: 100%;
+        border: none;
+        border-radius: 12px;
+        padding: 12px 14px;
+        background: #0e7a7a;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .btn-smart-paste:active { opacity: 0.9; }
+
+      .body {
+        flex: 1;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .card {
+        background: #fff;
+        border: 1.5px solid #dcebe9;
+        border-radius: 14px;
+        padding: 11px 12px;
+      }
+      .card.focused { border-color: #0e7a7a; box-shadow: 0 0 0 2px rgba(14, 122, 122, 0.12); }
+
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      .card-title { font-size: 12.5px; font-weight: 800; color: #0b4f55; }
+      .mini-acts { display: flex; gap: 5px; }
+      .mini {
+        border: 1px solid #cbd5e1;
+        background: #f1f5f9;
+        color: #1e293b;
+        border-radius: 8px;
+        padding: 5px 9px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .mini.teal { background: #e0f2ef; color: #0e7a7a; border-color: #99d5cc; }
+
+      textarea, input[type="text"], select {
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 9px;
+        padding: 8px 10px;
+        font-size: 13.5px;
+        font-family: inherit;
+        color: #0f172a;
+        background: #fff;
+      }
+      textarea:focus, input:focus, select:focus {
+        outline: 2px solid #5eead4;
+        border-color: #0e7a7a;
+      }
+      textarea.paste-box {
+        min-height: 76px;
+        resize: vertical;
+        line-height: 1.38;
+        font-size: 12.5px;
+      }
+
+      .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+      .mf label { display: block; font-size: 10.5px; font-weight: 700; color: #64748b; margin-bottom: 2px; }
+      .mf input, .mf select { padding: 6px 8px; font-size: 12.5px; border-radius: 7px; }
+
+      .med-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+      .med-item {
+        border: 1px solid #dcebe9;
+        border-radius: 10px;
+        padding: 7px 8px;
+        background: #f8fcfb;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .med-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+      .type-pills { display: flex; gap: 4px; }
+      .tp {
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #475569;
+        border-radius: 999px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .tp.on-INFUS { background: #d6f1ea; color: #1d7a63; border-color: #2fae93; }
+      .tp.on-INJEKSI { background: #fde2e6; color: #c0364b; border-color: #d9566c; }
+      .tp.on-ORAL { background: #e1e9fc; color: #2f55d4; border-color: #4c74e0; }
+      .del-x {
+        border: none; background: #fee2e2; color: #b91c1c;
+        border-radius: 7px; width: 26px; height: 26px; font-weight: 800; cursor: pointer;
+      }
+      .med-inputs { display: grid; grid-template-columns: 1.25fr 1fr; gap: 5px; }
+      .med-inputs input { padding: 5px 7px; font-size: 12.5px; }
+
+      .checks { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px; }
+      .chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #334155; font-weight: 600; }
+      .chk input { width: 17px; height: 17px; accent-color: #0e7a7a; }
+
+      .footer {
+        background: #fff;
+        border-top: 1px solid #dcebe9;
+        padding: 10px 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+      .btn-row { display: flex; gap: 7px; }
+      .btn {
+        border: none;
+        border-radius: 11px;
+        padding: 11px 12px;
+        font-size: 13.5px;
+        font-weight: 800;
+        cursor: pointer;
+        min-height: 44px;
+        flex: 1;
+      }
+      .btn-go { background: #0e7a7a; color: #fff; }
+      .btn-save { background: #16a34a; color: #fff; }
+      .btn-reset { background: #e2e8f0; color: #334155; flex: 0.7; }
+
+      .status {
+        border-radius: 10px;
+        padding: 9px 11px;
+        font-size: 12px;
+        line-height: 1.45;
+        display: none;
+        white-space: pre-wrap;
+      }
+      .status.show { display: block; }
+      .status.ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+      .status.warn { background: #fef9c3; color: #713f12; border: 1px solid #fde047; }
+      .status.err { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
+      .empty-hint { font-size: 12px; color: #64748b; text-align: center; padding: 6px 0; }
+    `;
+    shadow.appendChild(style);
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <button class="fab" id="apFab" title="Buka Auto Paste RMRI 05.00">
+        <span>📋</span><span>Auto Paste</span>
+      </button>
+
+      <aside class="drawer" id="apDrawer">
+        <div class="hdr">
+          <div>
+            <div class="hdr-title">📋 Auto Paste RMRI 05.00</div>
+            <div class="hdr-sub">Urutan: 1. Identitas → 2. Diagnosis → 3. Obat</div>
+          </div>
+          <button class="x-btn" id="apClose" aria-label="Tutup">✕</button>
+        </div>
+
+        <div class="seq-bar">
+          <div class="seq-steps">
+            <button class="seq-pill active" id="seq1" data-s="1">1. Identitas</button>
+            <button class="seq-pill" id="seq2" data-s="2">2. Diagnosis</button>
+            <button class="seq-pill" id="seq3" data-s="3">3. Obat</button>
+          </div>
+          <button class="btn-smart-paste" id="btnSmartPaste">📋 Paste Langkah 1: Identitas</button>
+        </div>
+
+        <div class="body">
+          <!-- LANGKAH 1: IDENTITAS -->
+          <div class="card focused" id="card1">
+            <div class="card-head">
+              <span class="card-title">1. Identitas Pasien (Copy dari NUHA)</span>
+              <div class="mini-acts">
+                <button class="mini teal" id="btnPaste1">📋 Paste</button>
+                <button class="mini" id="btnSplitAll" title="Jika 1 teks berisi Identitas+Diagnosis+Obat sekaligus">✨ Pisah Semua</button>
+              </div>
+            </div>
+            <textarea id="txtId" class="paste-box" placeholder="Tempel blok Data Diri Pasien dari NUHA (Nama / No. RM / Laki-laki / DPJP / Tgl Lahir / Ruangan / Kelas)..."></textarea>
+            <div class="grid-2">
+              <div class="mf"><label>Nama Pasien</label><input type="text" id="p_namaPasien" /></div>
+              <div class="mf"><label>No. RM (6 Digit)</label><input type="text" id="p_noRm" maxlength="6" /></div>
+              <div class="mf"><label>Tgl Lahir (DDMMYYYY)</label><input type="text" id="p_tglLahir" maxlength="8" /></div>
+              <div class="mf">
+                <label>Jenis Kelamin</label>
+                <select id="p_jk"><option value="">—</option><option value="L">L</option><option value="P">P</option></select>
+              </div>
+              <div class="mf"><label>Dokter DPJP</label><input type="text" id="p_dokter" /></div>
+              <div class="mf"><label>Ruang / Kelas</label><input type="text" id="p_ruangKelas" placeholder="mis. K2 / III" /></div>
+              <div class="mf"><label>Konsulen 1 (opsional)</label><input type="text" id="p_konsulen1" /></div>
+              <div class="mf"><label>Konsulen 2 (opsional)</label><input type="text" id="p_konsulen2" /></div>
+            </div>
+          </div>
+
+          <!-- LANGKAH 2: DIAGNOSIS -->
+          <div class="card" id="card2">
+            <div class="card-head">
+              <span class="card-title">2. Diagnosis Medis</span>
+              <div class="mini-acts">
+                <button class="mini teal" id="btnPaste2">📋 Paste</button>
+              </div>
+            </div>
+            <textarea id="txtDx" class="paste-box" style="min-height:56px;" placeholder="Tempel diagnosis medis dari NUHA..."></textarea>
+            <div class="mf" style="margin-top:6px;">
+              <label>Hasil Diagnosis (siap masuk form)</label>
+              <input type="text" id="p_diagnosis" />
+            </div>
+          </div>
+
+          <!-- LANGKAH 3: OBAT -->
+          <div class="card" id="card3">
+            <div class="card-head">
+              <span class="card-title">3. Terapi Obat (Infus / Injeksi / Oral)</span>
+              <div class="mini-acts">
+                <button class="mini teal" id="btnPaste3">📋 Paste</button>
+              </div>
+            </div>
+            <textarea id="txtMed" class="paste-box" placeholder="Tempel daftar obat dari NUHA / CPPT / WA (otomatis dipisah Infus, Injeksi, Oral)..."></textarea>
+            <div id="medPreviewList" class="med-list">
+              <div class="empty-hint">Belum ada obat ditempel.</div>
+            </div>
+          </div>
+
+          <div class="checks">
+            <label class="chk"><input type="checkbox" id="chkAutoJam" checked /><span>⚡ Otomatis isi Jam Pemberian (Auto-Jam)</span></label>
+            <label class="chk"><input type="checkbox" id="chkReplaceMeds" checked /><span>Ganti daftar obat lama di form (matikan untuk menambah)</span></label>
+            <label class="chk"><input type="checkbox" id="chkResetForm" /><span>Kosongkan seluruh form dulu (Pasien Baru)</span></label>
+          </div>
+
+          <div class="status" id="apStatus"></div>
+        </div>
+
+        <div class="footer">
+          <button class="btn btn-go" id="btnApplyForm">✅ Masukkan ke Form RMRI 05.00</button>
+          <div class="btn-row">
+            <button class="btn btn-reset" id="btnResetSeq">🔄 Reset</button>
+            <button class="btn btn-save" id="btnSaveCloud">☁️ Simpan Supabase</button>
+          </div>
+        </div>
+      </aside>
+    `;
+    shadow.appendChild(wrap);
+
+    const $ = (id) => shadow.getElementById(id);
+
+    function showStatus(kind, msg) {
+      const box = $('apStatus');
+      box.className = `status show ${kind}`;
+      box.textContent = msg;
+    }
+
+    function updateSeqUI() {
+      const has1 = !!($('p_namaPasien').value.trim() || $('p_noRm').value.trim() || $('p_dokter').value.trim());
+      const has2 = !!$('p_diagnosis').value.trim();
+      const has3 = parsedMeds.length > 0;
+
+      const states = { 1: has1, 2: has2, 3: has3 };
+      const labels = { 1: 'Identitas', 2: 'Diagnosis', 3: 'Obat' };
+
+      [1, 2, 3].forEach((n) => {
+        const pill = $('seq' + n);
+        pill.className = 'seq-pill' + (states[n] ? ' done' : '') + (activeSeqStep === n ? ' active' : '');
+        pill.textContent = `${states[n] ? '✓ ' : n + '. '}${labels[n]}`;
+        $('card' + n).classList.toggle('focused', activeSeqStep === n);
+      });
+
+      const smartBtn = $('btnSmartPaste');
+      smartBtn.textContent = `📋 Paste Langkah ${activeSeqStep}: ${labels[activeSeqStep]}`;
+    }
+
+    function setActiveStep(step) {
+      activeSeqStep = step;
+      updateSeqUI();
+      $('card' + step).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderMedPreview() {
+      const listEl = $('medPreviewList');
+      if (!parsedMeds.length) {
+        listEl.innerHTML = '<div class="empty-hint">Belum ada obat ditempel.</div>';
+        updateSeqUI();
+        return;
+      }
+      listEl.innerHTML = '';
+      parsedMeds.forEach((m, idx) => {
+        const item = document.createElement('div');
+        item.className = 'med-item';
+
+        const top = document.createElement('div');
+        top.className = 'med-top';
+
+        const pills = document.createElement('div');
+        pills.className = 'type-pills';
+        [
+          ['INFUS', '💧 Infus'],
+          ['INJEKSI', '💉 Injeksi'],
+          ['ORAL', '💊 Oral'],
+        ].forEach(([g, lbl]) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'tp' + (m.group === g ? ' on-' + g : '');
+          b.textContent = lbl;
+          b.addEventListener('click', () => {
+            parsedMeds[idx].group = g;
+            renderMedPreview();
+          });
+          pills.appendChild(b);
+        });
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'del-x';
+        del.textContent = '✕';
+        del.addEventListener('click', () => {
+          parsedMeds.splice(idx, 1);
+          renderMedPreview();
+        });
+
+        top.append(pills, del);
+
+        const inputs = document.createElement('div');
+        inputs.className = 'med-inputs';
+
+        const inNama = document.createElement('input');
+        inNama.type = 'text';
+        inNama.placeholder = 'Nama obat';
+        inNama.value = m.nama;
+        inNama.addEventListener('input', (e) => { parsedMeds[idx].nama = e.target.value; });
+
+        const inDosis = document.createElement('input');
+        inDosis.type = 'text';
+        inDosis.placeholder = 'Dosis & interval';
+        inDosis.value = m.dosis;
+        inDosis.addEventListener('input', (e) => { parsedMeds[idx].dosis = e.target.value; });
+
+        inputs.append(inNama, inDosis);
+        item.append(top, inputs);
+        listEl.appendChild(item);
+      });
+      updateSeqUI();
+    }
+
+    function handleStep1Parse(advance) {
+      const parsed = parseIdentityText($('txtId').value);
+      ['namaPasien', 'noRm', 'tglLahir', 'jk', 'dokter', 'ruangKelas', 'konsulen1', 'konsulen2'].forEach((k) => {
+        const el = $('p_' + k);
+        if (el) el.value = parsed[k] || '';
+      });
+      if (advance && (parsed.namaPasien || parsed.noRm || parsed.dokter)) {
+        activeSeqStep = 2;
+      }
+      updateSeqUI();
+    }
+
+    function handleStep2Parse(advance) {
+      const dx = parseDiagnosisText($('txtDx').value);
+      $('p_diagnosis').value = dx;
+      if (advance && dx) activeSeqStep = 3;
+      updateSeqUI();
+    }
+
+    function handleStep3Parse() {
+      parsedMeds = parseMedsText($('txtMed').value);
+      renderMedPreview();
+    }
+
+    async function pasteFromClipboardTo(step) {
+      const boxMap = { 1: $('txtId'), 2: $('txtDx'), 3: $('txtMed') };
+      const targetBox = boxMap[step];
+      if (!targetBox) return;
+
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          const clip = await navigator.clipboard.readText();
+          if (clip && clip.trim()) {
+            targetBox.value = clip;
+            if (step === 1) handleStep1Parse(true);
+            else if (step === 2) handleStep2Parse(true);
+            else handleStep3Parse();
+            showStatus('ok', `✅ Langkah ${step} berhasil ditempel & dianalisis!`);
+            return;
+          }
+          showStatus('warn', 'Clipboard kosong — silakan Copy dulu dari NUHA, lalu ketuk Paste lagi.');
+          return;
+        }
+      } catch (_) {
+        // Fallback iPad Safari jika izin clipboard ditolak
+      }
+      setActiveStep(step);
+      targetBox.focus();
+      showStatus('warn', `Ketuk kotak Langkah ${step} lalu pilih "Tempel / Paste" dari menu iPad.`);
+    }
+
+    // Open / Close
+    $('apFab').addEventListener('click', () => {
+      $('apDrawer').classList.add('open');
+      $('apFab').style.display = 'none';
+      updateSeqUI();
+    });
+    $('apClose').addEventListener('click', () => {
+      $('apDrawer').classList.remove('open');
+      $('apFab').style.display = 'flex';
+    });
+
+    // Step pills
+    [1, 2, 3].forEach((n) => {
+      $('seq' + n).addEventListener('click', () => setActiveStep(n));
+    });
+
+    // Smart sequential paste button
+    $('btnSmartPaste').addEventListener('click', () => pasteFromClipboardTo(activeSeqStep));
+    $('btnPaste1').addEventListener('click', () => pasteFromClipboardTo(1));
+    $('btnPaste2').addEventListener('click', () => pasteFromClipboardTo(2));
+    $('btnPaste3').addEventListener('click', () => pasteFromClipboardTo(3));
+
+    // Direct typing / manual iPad paste into textareas
+    $('txtId').addEventListener('input', () => handleStep1Parse(false));
+    $('txtId').addEventListener('paste', () => setTimeout(() => handleStep1Parse(true), 40));
+
+    $('txtDx').addEventListener('input', () => handleStep2Parse(false));
+    $('txtDx').addEventListener('paste', () => setTimeout(() => handleStep2Parse(true), 40));
+
+    $('txtMed').addEventListener('input', () => handleStep3Parse());
+    $('txtMed').addEventListener('paste', () => setTimeout(() => handleStep3Parse(), 40));
+
+    ['p_namaPasien', 'p_noRm', 'p_dokter', 'p_diagnosis'].forEach((id) => {
+      $(id).addEventListener('input', updateSeqUI);
+    });
+
+    // Split All-in-One button
+    $('btnSplitAll').addEventListener('click', () => {
+      const raw = $('txtId').value.trim();
+      if (!raw) return showStatus('warn', 'Tempel dulu teks gabungan di kotak Langkah 1.');
+      const parts = splitAllInOneText(raw);
+      $('txtId').value = parts.identitasText;
+      $('txtDx').value = parts.diagnosisText;
+      $('txtMed').value = parts.obatText;
+      handleStep1Parse(false);
+      handleStep2Parse(false);
+      handleStep3Parse();
+      showStatus('ok', '✨ Teks gabungan berhasil dipisahkan ke 1. Identitas, 2. Diagnosis, dan 3. Obat!');
+    });
+
+    // Apply all to RMRI 05.00 form
+    $('btnApplyForm').addEventListener('click', () => {
+      const payload = {
+        identitas: {
+          namaPasien: $('p_namaPasien').value,
+          noRm: $('p_noRm').value,
+          tglLahir: $('p_tglLahir').value,
+          jk: $('p_jk').value,
+          dokter: $('p_dokter').value,
+          ruangKelas: $('p_ruangKelas').value,
+          konsulen1: $('p_konsulen1').value,
+          konsulen2: $('p_konsulen2').value,
+        },
+        diagnosis: $('p_diagnosis').value,
+        meds: parsedMeds,
+      };
+
+      const res = applyParsedToRmriForm(payload, {
+        resetFirst: $('chkResetForm').checked,
+        replaceMeds: $('chkReplaceMeds').checked,
+        autoJam: $('chkAutoJam').checked,
+      });
+
+      const msgs = [];
+      if (res.filled.length > 0) {
+        msgs.push(`✅ Berhasil masuk ke Form RMRI 05.00:\n${res.filled.join(', ')}`);
+      } else {
+        msgs.push('⚠️ Belum ada data yang diisi. Tempel Identitas, Diagnosis, atau Obat dulu.');
+      }
+      if (res.warnings.length > 0) {
+        msgs.push('⚠️ ' + res.warnings.join('\n⚠️ '));
+      }
+      showStatus(res.warnings.length ? 'warn' : res.filled.length ? 'ok' : 'warn', msgs.join('\n'));
+    });
+
+    // Reset sequence for next patient
+    $('btnResetSeq').addEventListener('click', () => {
+      $('txtId').value = '';
+      $('txtDx').value = '';
+      $('txtMed').value = '';
+      ['namaPasien', 'noRm', 'tglLahir', 'jk', 'dokter', 'ruangKelas', 'konsulen1', 'konsulen2', 'diagnosis'].forEach((k) => {
+        const el = $('p_' + k);
+        if (el) el.value = '';
+      });
+      parsedMeds = [];
+      renderMedPreview();
+      activeSeqStep = 1;
+      updateSeqUI();
+      $('apStatus').className = 'status';
+    });
+
+    // Trigger RMRI 05.00 Simpan Supabase
+    $('btnSaveCloud').addEventListener('click', () => {
+      const saveBtn = document.getElementById('btn-save-cloud');
+      if (saveBtn) {
+        saveBtn.click();
+        showStatus('ok', '☁️ Menyimpan data ke Supabase...');
+      }
+    });
+
+    updateSeqUI();
+  }
+
+  const exported = {
+    parseIdentityText,
+    parseDiagnosisText,
+    parseMedsText,
+    splitAllInOneText,
+    applyParsedToRmriForm,
+    mountAutoPasteUI,
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = exported;
+  } else {
+    window.__RMRI_AUTOPASTE__ = exported;
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountAutoPasteUI);
+    } else {
+      mountAutoPasteUI();
+    }
+  }
+})();
+</script>
+<!-- ==================== /RMRI 05.00 AUTO PASTE ADDON ==================== -->
 </html>
