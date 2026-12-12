@@ -2982,7 +2982,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 })();
 </script>
 </body>
-  <!-- ==================== RMRI 05.00 AUTO PASTE ADDON v1.0.2 ==================== -->
+ <!-- ==================== RMRI 05.00 AUTO PASTE ADDON v1.0.3 ==================== -->
 <style>
   @media print {
     #rmri-autopaste-root { display: none !important; }
@@ -4053,11 +4053,35 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       .status.warn { background: #fef9c3; color: #713f12; border: 1px solid #fde047; }
       .status.err { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
       .empty-hint { font-size: 12px; color: #64748b; text-align: center; padding: 6px 0; }
+
+      .toast {
+        position: fixed;
+        right: 16px;
+        bottom: 142px;
+        max-width: min(360px, 90vw);
+        z-index: 2147483002;
+        border-radius: 12px;
+        padding: 10px 14px;
+        font-size: 12.5px;
+        font-weight: 700;
+        line-height: 1.4;
+        box-shadow: 0 10px 26px rgba(7, 51, 47, 0.24);
+        pointer-events: none;
+        white-space: pre-wrap;
+        opacity: 0;
+        transform: translateY(8px);
+        transition: opacity 0.2s ease, transform 0.2s ease;
+      }
+      .toast.show { opacity: 1; transform: translateY(0); }
+      .toast.ok { background: #0e7a7a; color: #fff; }
+      .toast.warn { background: #fef08a; color: #713f12; border: 1px solid #eab308; }
     `;
     shadow.appendChild(style);
 
     const wrap = document.createElement('div');
     wrap.innerHTML = `
+      <div class="toast" id="apToast" role="status" aria-live="polite"></div>
+
       <button class="fab" id="apFab" title="Buka Auto Paste RMRI 05.00">
         <span>📋</span><span>Auto Paste</span>
       </button>
@@ -4305,16 +4329,47 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       showStatus('warn', `Ketuk kotak Langkah ${step} lalu pilih "Tempel / Paste" dari menu iPad.`);
     }
 
+    function closeDrawer() {
+      $('apDrawer').classList.remove('open');
+      $('apFab').style.display = 'flex';
+    }
+
+    function resetAutoPasteForm() {
+      $('txtId').value = '';
+      $('txtDx').value = '';
+      $('txtMed').value = '';
+      ['namaPasien', 'noRm', 'tglLahir', 'jk', 'dokter', 'ruangKelas', 'konsulen1', 'konsulen2', 'diagnosis'].forEach((k) => {
+        const el = $('p_' + k);
+        if (el) el.value = '';
+      });
+      parsedMeds = [];
+      renderMedPreview();
+      activeSeqStep = 1;
+      updateSeqUI();
+      $('apStatus').className = 'status';
+      const bodyEl = shadow.querySelector('.body');
+      if (bodyEl) bodyEl.scrollTop = 0;
+    }
+
+    let toastTimer = null;
+    function showToast(kind, msg) {
+      const t = $('apToast');
+      if (!t) return;
+      t.className = `toast show ${kind}`;
+      t.textContent = msg;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        t.classList.remove('show');
+      }, 3200);
+    }
+
     // Open / Close
     $('apFab').addEventListener('click', () => {
       $('apDrawer').classList.add('open');
       $('apFab').style.display = 'none';
       updateSeqUI();
     });
-    $('apClose').addEventListener('click', () => {
-      $('apDrawer').classList.remove('open');
-      $('apFab').style.display = 'flex';
-    });
+    $('apClose').addEventListener('click', closeDrawer);
 
     // Step pills
     [1, 2, 3].forEach((n) => {
@@ -4355,7 +4410,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       showStatus('ok', '✨ Teks gabungan berhasil dipisahkan ke 1. Identitas, 2. Diagnosis, dan 3. Obat!');
     });
 
-    // Apply all to RMRI 05.00 form
+    // Apply all to RMRI 05.00 form -> otomatis reset form Auto Paste & tutup drawer
     $('btnApplyForm').addEventListener('click', () => {
       const payload = {
         identitas: {
@@ -4378,33 +4433,22 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         autoJam: $('chkAutoJam').checked,
       });
 
-      const msgs = [];
-      if (res.filled.length > 0) {
-        msgs.push(`✅ Berhasil masuk ke Form RMRI 05.00:\n${res.filled.join(', ')}`);
-      } else {
-        msgs.push('⚠️ Belum ada data yang diisi. Tempel Identitas, Diagnosis, atau Obat dulu.');
+      if (res.filled.length === 0) {
+        showStatus('warn', '⚠️ Belum ada data yang diisi. Tempel Identitas, Diagnosis, atau Obat dulu.');
+        return;
       }
+
+      const msgs = [`✅ Berhasil masuk ke Form RMRI 05.00:\n${res.filled.join(', ')}`];
       if (res.warnings.length > 0) {
         msgs.push('⚠️ ' + res.warnings.join('\n⚠️ '));
       }
-      showStatus(res.warnings.length ? 'warn' : res.filled.length ? 'ok' : 'warn', msgs.join('\n'));
+      resetAutoPasteForm();
+      closeDrawer();
+      showToast(res.warnings.length ? 'warn' : 'ok', msgs.join('\n'));
     });
 
     // Reset sequence for next patient
-    $('btnResetSeq').addEventListener('click', () => {
-      $('txtId').value = '';
-      $('txtDx').value = '';
-      $('txtMed').value = '';
-      ['namaPasien', 'noRm', 'tglLahir', 'jk', 'dokter', 'ruangKelas', 'konsulen1', 'konsulen2', 'diagnosis'].forEach((k) => {
-        const el = $('p_' + k);
-        if (el) el.value = '';
-      });
-      parsedMeds = [];
-      renderMedPreview();
-      activeSeqStep = 1;
-      updateSeqUI();
-      $('apStatus').className = 'status';
-    });
+    $('btnResetSeq').addEventListener('click', resetAutoPasteForm);
 
     // Trigger RMRI 05.00 Simpan Supabase
     $('btnSaveCloud').addEventListener('click', () => {
@@ -4440,4 +4484,3 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 })();
 </script>
 <!-- ==================== /RMRI 05.00 AUTO PASTE ADDON ==================== -->
-</html>
