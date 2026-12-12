@@ -2982,7 +2982,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 })();
 </script>
 </body>
- <!-- ==================== RMRI 05.00 AUTO PASTE ADDON v1.0.3 ==================== -->
+ <!-- ==================== RMRI 05.00 AUTO PASTE ADDON v1.0.4 ==================== -->
 <style>
   @media print {
     #rmri-autopaste-root { display: none !important; }
@@ -4025,7 +4025,6 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         flex-direction: column;
         gap: 7px;
       }
-      .btn-row { display: flex; gap: 7px; }
       .btn {
         border: none;
         border-radius: 11px;
@@ -4034,11 +4033,10 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         font-weight: 800;
         cursor: pointer;
         min-height: 44px;
-        flex: 1;
+        width: 100%;
       }
       .btn-go { background: #0e7a7a; color: #fff; }
-      .btn-save { background: #16a34a; color: #fff; }
-      .btn-reset { background: #e2e8f0; color: #334155; flex: 0.7; }
+      .btn-reset { background: #e2e8f0; color: #334155; }
 
       .status {
         border-radius: 10px;
@@ -4170,10 +4168,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 
         <div class="footer">
           <button class="btn btn-go" id="btnApplyForm">✅ Masukkan ke Form RMRI 05.00</button>
-          <div class="btn-row">
-            <button class="btn btn-reset" id="btnResetSeq">🔄 Reset</button>
-            <button class="btn btn-save" id="btnSaveCloud">☁️ Simpan Supabase</button>
-          </div>
+          <button class="btn btn-reset" id="btnResetSeq">🔄 Reset</button>
         </div>
       </aside>
     `;
@@ -4450,15 +4445,6 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
     // Reset sequence for next patient
     $('btnResetSeq').addEventListener('click', resetAutoPasteForm);
 
-    // Trigger RMRI 05.00 Simpan Supabase
-    $('btnSaveCloud').addEventListener('click', () => {
-      const saveBtn = document.getElementById('btn-save-cloud');
-      if (saveBtn) {
-        saveBtn.click();
-        showStatus('ok', '☁️ Menyimpan data ke Supabase...');
-      }
-    });
-
     updateSeqUI();
   }
 
@@ -4484,3 +4470,4 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 })();
 </script>
 <!-- ==================== /RMRI 05.00 AUTO PASTE ADDON ==================== -->
+
