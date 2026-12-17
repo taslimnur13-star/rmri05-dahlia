@@ -812,12 +812,23 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 .km-card:active{transform:scale(.98)}
 .km-add{display:flex;align-items:center;justify-content:center;border:1.5px dashed #7fcfc4;border-radius:12px;padding:6px 8px;font-size:11.5px;font-weight:700;color:#0e7a7a;background:#f4faf9}
 .km-oth{background:#fff;border:1.5px solid #f0d36b;color:#6b4f00;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;font-family:inherit;margin:4px 4px 0 0}
+.km-oth-wrap{display:inline-flex;align-items:center;background:#fff;border:1.5px solid #f0d36b;border-radius:999px;margin:4px 4px 0 0;overflow:hidden;vertical-align:middle}
+.km-oth-wrap .km-oth{border:0;margin:0;border-radius:0;padding:4px 10px 4px 12px}
+.km-oth-del{background:#fde2e6;color:#c0364b;border:0;border-left:1px solid #f0d36b;border-radius:0;padding:4px 9px;display:inline-flex;align-items:center;justify-content:center;align-self:stretch}
+.km-oth-del svg{width:13px;height:13px;fill:none;stroke:#d9364b;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.km-oth-del:hover,.km-oth-del:active{background:#f9cbd2}
+.km-oth-del:disabled{opacity:.5;cursor:not-allowed}
 #rs-x{width:36px;height:36px;border-radius:50%;background:#eef4f3;color:var(--ink);padding:0;font-size:14px}
 #rs-beds{margin-top:10px}
 #rs-beds i{width:34px;height:22px;border-radius:8px}
 .rs-list{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .rs-pt{display:flex;align-items:center;gap:12px;padding:12px;border-radius:20px;background:#f4faf9;border:1.5px solid #dcebe9;cursor:pointer}
 .rs-pt:active{background:#e3f2ef}
+.rs-acts{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.rs-del{width:36px;height:36px;border-radius:50%;background:#fde2e6;padding:0;display:grid;place-items:center;flex-shrink:0;transition:.15s}
+.rs-del svg{width:17px;height:17px;fill:none;stroke:#d9364b;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rs-del:hover,.rs-del:active{background:#f9cbd2}
+.rs-del:disabled{opacity:.5;cursor:not-allowed}
 .rs-no{width:40px;height:40px;border-radius:14px;background:var(--dark);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;flex-shrink:0}
 .rs-info{flex:1;min-width:0}
 .rs-info b{display:block;font-size:14.5px;font-weight:700;text-transform:uppercase;word-break:break-word}
@@ -845,7 +856,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
     <main class="main v-kamar">
       <header class="hero">
         <div class="hero-top"><div class="logo"><i>+</i><span>RMRI 05.00</span></div><div class="chip"><i>RS</i><span>RSUD dr. Abdul Rivai</span></div></div>
-        <div class="hero-body"><div><p>Halo, Perawat 👋</p><h1>Klik Kamar, lalu pilih Nama Pasien dan klik untuk mengedit atau mencetak kardeks. Untuk menambahkan pasien, klik Kamar, pilih ruangan yang ingin ditambahkan, lalu pilih Tambah Pasien. Untuk menghapus pasien, klik Cari Pasien, lalu pilih Hapus 🗑️..</h1></div><div class="hero-doc">👩‍⚕️</div></div>
+        <div class="hero-body"><div><p>Halo, Perawat 👋</p><h1>Klik Kamar, lalu pilih Nama Pasien dan klik untuk mengedit atau mencetak kardeks, atau klik tombol Hapus 🗑️ langsung di kamar pasien. Untuk menambahkan pasien, klik Kamar, pilih ruangan yang ingin ditambahkan, lalu pilih Tambah Pasien.</h1></div><div class="hero-doc">👩‍⚕️</div></div>
         <div class="hsearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" id="hdr-search" placeholder="Cari pasien tersimpan..." autocomplete="off" /><button type="button" id="hs-go" aria-label="Cari"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button></div>
       </header>
       <div class="sheet">
@@ -867,7 +878,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       <section id="view-kamar" class="jd">
         <div class="jd-top"><div><h1>Ketersediaan Kamar</h1><p id="km-sub"></p></div><button type="button" id="km-refresh" aria-label="Muat ulang">↻</button></div>
         <div class="jd-chips" id="km-chips"></div>
-        <div class="km-hint">Ketuk kamar untuk edit pasien atau tambah pasien baru.</div>
+        <div class="km-hint">Ketuk kamar untuk edit, hapus, atau tambah pasien baru.</div>
         <div class="jd-wrap" id="km-list"></div>
       </section>
       <section id="patient-modal" class="pv">
@@ -1516,19 +1527,29 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       }
 
       async function deletePatientById(id, labelName) {
-        if (!confirm(`Hapus data pasien "${labelName}" dari Supabase?`)) return;
+        if (!confirm(`Hapus data pasien "${labelName}" dari Supabase?`)) return false;
         try {
           const res = await fetch(`${TABLE_ENDPOINT}?id=eq.${encodeURIComponent(id)}`, {
             method: "DELETE",
             headers: getSupaHeaders()
           });
           if (!res.ok) throw new Error("Gagal menghapus data");
-          if (currentRecordId === id) {
+          if (currentRecordId != null && String(currentRecordId) === String(id)) {
             currentRecordId = null;
+            setStatus("Data pasien dihapus (" + labelName + ")", "ok");
           }
-          await fetchPatientsFromSupabase();
+          selIds.forEach((sid) => { if (String(sid) === String(id)) selIds.delete(sid); });
+          cachedPatients = cachedPatients.filter((p) => String(p.id) !== String(id));
+          kmData = kmData.filter((p) => String(p.id) !== String(id));
+          jdData = jdData.filter((p) => String(p.id) !== String(id));
+          if (showView._v === "pasien") {
+            await fetchPatientsFromSupabase();
+          }
+          showToast("Pasien " + labelName + " dihapus");
+          return true;
         } catch (err) {
           alert("Gagal menghapus: " + err.message);
+          return false;
         }
       }
 
@@ -1681,6 +1702,9 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         return k;
       };
 
+      const PEN_SVG = '<span class="jd-edit" title="Edit pasien" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>';
+      const DEL_SVG = '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+
       function renderKamar() {
         const occ = {};
         KM_ROOMS.forEach(([n]) => (occ[kmKey(n)] = []));
@@ -1689,9 +1713,10 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           const fd = p.form_data || {};
           const raw = (String(fd.ruangKelas || "").split("/")[0] || "").trim();
           const nm = p.nama_pasien || fd.namaPasien || "-";
+          const rm = p.no_rm || fd.noRm || "";
           const k = kmKey(raw);
-          const info = { id: p.id, nama: nm, rm: p.no_rm || fd.noRm || "", kelas: (String(fd.ruangKelas || "").split("/")[1] || "").trim(), dokter: [fd.dokter, fd.konsulen1, fd.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + ") };
-          if (occ[k]) occ[k].push(info); else other.push({ id: p.id, label: nm + (raw ? " (" + raw + ")" : " (tanpa ruang)") });
+          const info = { id: p.id, nama: nm, rm: rm, kelas: (String(fd.ruangKelas || "").split("/")[1] || "").trim(), dokter: [fd.dokter, fd.konsulen1, fd.konsulen2].map((v) => String(v || "").trim()).filter(Boolean).join(" + ") };
+          if (occ[k]) occ[k].push(info); else other.push({ id: p.id, nama: nm !== "-" ? nm : (rm ? "RM " + rm : "-"), label: nm + (raw ? " (" + raw + ")" : " (tanpa ruang)") });
         });
         let totalBed = 0, freeBed = 0;
         const rooms = KM_ROOMS.map(([n, b]) => {
@@ -1713,26 +1738,29 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
             (r.o.length ? '<div class="km-pts">' + r.o.map((n) => "<span>" + escHtml(String(n.nama).toUpperCase()) + "</span>").join("") + "</div>" : "") + (r.free > 0 ? '<div class="km-add">＋ Tambah pasien</div>' : "") + "</div>";
         };
         document.getElementById("km-list").innerHTML = (vis.length ? '<div class="km-grid">' + vis.map(card).join("") + "</div>" : '<div class="jd-empty">Tidak ada kamar pada filter ini.</div>') +
-          (other.length ? '<div class="km-other"><b>' + other.length + " pasien di luar daftar kamar (ketuk untuk edit):</b><br>" + other.map((o) => '<button type="button" class="km-oth" data-id="' + escHtml(String(o.id)) + '">' + escHtml(o.label) + "</button>").join("") + "</div>" : "");
+          (other.length ? '<div class="km-other"><b>' + other.length + " pasien di luar daftar kamar (ketuk nama untuk edit, 🗑️ untuk hapus):</b><br>" + other.map((o) => '<span class="km-oth-wrap"><button type="button" class="km-oth" data-id="' + escHtml(String(o.id)) + '">' + escHtml(o.label) + '</button><button type="button" class="km-oth-del" data-id="' + escHtml(String(o.id)) + '" data-name="' + escHtml(o.nama) + '" title="Hapus pasien" aria-label="Hapus pasien">' + DEL_SVG + "</button></span>").join("") + "</div>" : "");
       }
 
-      async function loadKamar() {
-        document.getElementById("km-list").innerHTML = '<div class="jd-empty">Mengambil data kamar...</div>';
+      async function loadKamar(silent = false) {
+        const isSilent = silent === true;
+        if (!isSilent) document.getElementById("km-list").innerHTML = '<div class="jd-empty">Mengambil data kamar...</div>';
         try {
           const res = await fetch(`${TABLE_ENDPOINT}?select=id,no_rm,nama_pasien,form_data&order=updated_at.desc&limit=500`, { method: "GET", headers: getSupaHeaders() });
           if (!res.ok) throw new Error("HTTP " + res.status);
           kmData = await res.json();
           renderKamar();
+          if (document.getElementById("room-sheet").classList.contains("open") && rsx.name) {
+            openRoomSheet(rsx.name, true);
+          }
         } catch (err) {
-          document.getElementById("km-list").innerHTML = '<div class="jd-empty err">Gagal memuat data kamar: ' + escHtml(err.message) + "</div>";
+          if (!isSilent) document.getElementById("km-list").innerHTML = '<div class="jd-empty err">Gagal memuat data kamar: ' + escHtml(err.message) + "</div>";
         }
       }
 
-      /* ===== Kamar: ketuk kamar -> edit pasien / tambah pasien baru ===== */
+      /* ===== Kamar: ketuk kamar -> edit pasien / hapus pasien / tambah pasien baru ===== */
       const rsx = { name: "" };
-      const PEN_SVG = '<span class="jd-edit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>';
 
-      function openRoomSheet(name) {
+      function openRoomSheet(name, keepToast = false) {
         const r = kmRooms.find((x) => x.n === name);
         if (!r) return;
         rsx.name = r.n;
@@ -1741,16 +1769,36 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         let beds = "";
         for (let i = 0; i < r.b; i++) beds += '<i class="' + (i < r.o.length ? "on" : "") + '"></i>';
         document.getElementById("rs-beds").innerHTML = beds;
-        let html = r.o.map((p, i) => '<div class="rs-pt" data-id="' + escHtml(String(p.id)) + '"><div class="rs-no">' + (i + 1) + '</div><div class="rs-info"><b>' + escHtml(p.nama) + "</b><span>" + escHtml(["RM " + (p.rm || "-"), p.kelas ? "Kelas " + p.kelas : "", p.dokter].filter(Boolean).join(" · ")) + "</span></div>" + PEN_SVG + "</div>").join("");
+        let html = r.o.map((p, i) => {
+          const delLabel = p.nama && p.nama !== "-" ? p.nama : (p.rm ? "RM " + p.rm : "-");
+          return '<div class="rs-pt" data-id="' + escHtml(String(p.id)) + '"><div class="rs-no">' + (i + 1) + '</div><div class="rs-info"><b>' + escHtml(p.nama) + "</b><span>" + escHtml(["RM " + (p.rm || "-"), p.kelas ? "Kelas " + p.kelas : "", p.dokter].filter(Boolean).join(" · ")) + '</span></div><div class="rs-acts">' + PEN_SVG + '<button type="button" class="rs-del" data-del-id="' + escHtml(String(p.id)) + '" data-del-name="' + escHtml(delLabel) + '" title="Hapus pasien" aria-label="Hapus pasien">' + DEL_SVG + "</button></div></div>";
+        }).join("");
         for (let i = r.o.length; i < r.b; i++) html += '<div class="rs-empty" data-add="1"><div class="rs-no">＋</div><div>Bed ' + (i + 1) + " kosong · tambah pasien</div></div>";
         if (r.free === 0) html += '<div class="rs-note">Semua bed terisi.</div><div class="rs-empty over" data-add="1" data-over="1"><div class="rs-no">＋</div><div>Tambah tetap (melebihi kapasitas)</div></div>';
         document.getElementById("rs-list").innerHTML = html;
-        const tt = document.getElementById("toast");
-        if (tt) tt.classList.remove("show");
+        if (!keepToast) {
+          const tt = document.getElementById("toast");
+          if (tt) tt.classList.remove("show");
+        }
         document.getElementById("room-sheet").classList.add("open");
       }
 
       function closeRoomSheet() { document.getElementById("room-sheet").classList.remove("open"); }
+
+      async function deletePatientFromRoom(id, labelName, btn) {
+        if (btn) btn.disabled = true;
+        try {
+          const ok = await deletePatientById(id, labelName);
+          if (!ok) return;
+          renderKamar();
+          if (document.getElementById("room-sheet").classList.contains("open") && rsx.name) {
+            openRoomSheet(rsx.name, true);
+          }
+          await loadKamar(true);
+        } finally {
+          if (btn && btn.isConnected) btn.disabled = false;
+        }
+      }
 
       function editPatientFromRoom(id) {
         closeRoomSheet();
@@ -1781,12 +1829,20 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       }
 
       document.getElementById("km-list").addEventListener("click", (e) => {
+        const od = e.target.closest(".km-oth-del");
+        if (od) { deletePatientFromRoom(od.dataset.id, od.dataset.name || "pasien ini", od); return; }
         const o = e.target.closest(".km-oth");
         if (o) { editPatientFromRoom(o.dataset.id); return; }
         const c = e.target.closest(".km-card");
         if (c) openRoomSheet(c.dataset.r);
       });
       document.getElementById("rs-list").addEventListener("click", (e) => {
+        const del = e.target.closest(".rs-del");
+        if (del) {
+          e.stopPropagation();
+          deletePatientFromRoom(del.dataset.delId, del.dataset.delName || "pasien ini", del);
+          return;
+        }
         const ad = e.target.closest("[data-add]");
         if (ad) {
           if (ad.dataset.over && !confirm("Kamar " + rsx.name + " sudah penuh. Tetap tambah pasien baru?")) return;
@@ -1800,7 +1856,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       document.getElementById("room-sheet").addEventListener("click", (e) => { if (e.target.id === "room-sheet") closeRoomSheet(); });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeRoomSheet(); });
       document.getElementById("nav-kamar").addEventListener("click", () => showView("kamar"));
-      document.getElementById("km-refresh").addEventListener("click", loadKamar);
+      document.getElementById("km-refresh").addEventListener("click", () => loadKamar());
       document.getElementById("km-chips").addEventListener("click", (e) => {
         const b = e.target.closest("button[data-f]");
         if (b) { kmFilter = b.dataset.f; renderKamar(); }
