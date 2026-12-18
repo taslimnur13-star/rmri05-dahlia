@@ -3038,7 +3038,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 })();
 </script>
 </body>
- <!-- ==================== RMRI 05.00 AUTO PASTE ADDON v1.0.4 ==================== -->
+ <!-- ==================== RMRI 05.00 AUTO PASTE ADDON v1.0.5 ==================== -->
 <style>
   @media print {
     #rmri-autopaste-root { display: none !important; }
@@ -3050,6 +3050,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 
   const ROOT_ID = 'rmri-autopaste-root';
   const MAX_MEDS = { INFUS: 5, INJEKSI: 11, ORAL: 10 };
+  const MAX_ISTIMEWA = 16;
 
   // =========================================================================
   // 1. PARSER 1 — IDENTITAS PASIEN (FORMAT NUHA 10.6.0.6 & CATATAN BEBAS)
@@ -3360,35 +3361,61 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
   }
 
   // =========================================================================
-  // 3. PARSER 3 — DAFTAR OBAT (KLASIFIKASI INFUS / INJEKSI / ORAL + DOSIS)
+  // 3. PARSER 3 — DAFTAR OBAT & HAL ISTIMEWA (INFUS / INJEKSI / ORAL / ISTIMEWA)
   // =========================================================================
 
   const INFUS_RE =
-    /\b(?:ivfd|infus|inf\.?|cairan|tpm|gtt|tetes\s*\/\s*m(?:enit|nt)|fls|flabot|kolf|drip|loading|rehidrasi|nacl\s*0[.,]9|ns\s*0[.,]9|ns\s*\d+\s*(?:cc|ml)|\brl\b|ringer\s*laktat|asering|futrolit|ka-?en|d5%|d10%|dextrose\s*\d|dekstrosa|aminofluid|aminofusin|clinimix|kabiven|albumin|gelofusine|voluven|manitol|mannitol|tutofusin|martos|rd5|wida\s*ns|wida\s*rl)\b/i;
+    /\b(?:ivfd|infus|inf\.?|cairan|tpm|gtt|tetes\s*\/\s*m(?:enit|nt)|fls|flabot|kolf|rehidrasi|nacl\s*0[.,]9|ns\s*0[.,]9|(?:ns|nacl)\s*\d+\s*(?:cc|ml|tpm|tp|gtt)|\d+(?:\s*-\s*\d+)?\s*tp|\brl\b|ringer\s*laktat|asering|futrolit|ka-?en|d5%|d10%|dextrose\s*\d|dekstrosa|aminofluid|aminofusin|clinimix|kabiven|albumin|gelofusine|voluven|manitol|mannitol|tutofusin|martos|rd5|wida\s*ns|wida\s*rl)\b/i;
 
   const INJEKSI_EXPLICIT_RE =
-    /\b(?:inj\.?|injeksi|iv\b|i\.v\.?|im\b|i\.m\.?|sc\b|s\.c\.?|subkutan|amp\b|ampul|vial|bolus|spuit|syringe\s*pump)\b/i;
+    /\b(?:drip|inj\.?|injeksi|iv\b|i\.v\.?|im\b|i\.m\.?|sc\b|s\.c\.?|subkutan|amp\b|ampul|vial|bolus|spuit|syringe\s*pump)\b/i;
 
   const ORAL_EXPLICIT_RE =
     /\b(?:po\b|p\.o\.?|oral|tab\.?|tablet|kap\.?|kaplet|kapsul|caps?\.?|syr\.?|sirup|syrup|susp\.?|suspensi|puyer|pulv|sachet|sac\b|drop|drops|tetes\b|cth|sendok|salep|krim|cream|gel|nebu(?:le)?|inhaler|spray|suppo|suppositoria|sublingual|\bsl\b)\b/i;
 
-  const INJEKSI_DRUG_HINTS_RE =
-    /\b(?:ceftriaxone|ceftriaxon|cefotaxime|ceftazidime|cefoperazone|meropenem|ampicillin\s*sulbactam|piperacillin|gentamicin|amikacin|vancomycin|ondansetron|ketorolac|metamizole|santagesik|norages|antrain|omz|omeprazole\s*40|pantoprazole\s*40|esomezol|lasix|dexamethasone\s*5|methylprednisolone\s*125|kalnex|phytomenadione|vit\.?\s*k|novorapid|lantus|levemir|sansulin|apidra|ryzodeg|humalog|heparin|lovenox|enoxaparin|fondaparinux|arixtra|nicardipine|dobutamine|dopamine|norepinephrine|vascon|citicoline\s*(?:250|500))\b/i;
+  const LEADING_INFUS_RE = /^(?:ivfd|infus|inf\.?)\b/i;
+  const LEADING_INJEKSI_RE = /^(?:drip|inj\.?|injeksi|syringe\s*pump)\b/i;
+  const LEADING_ORAL_RE = /^(?:p\.o\.?|po\.?|oral|tab\.?|tablet|kap\.?|kaplet|kapsul|caps?\.?|syr\.?|sirup|syrup|nebu(?:le)?)\b/i;
 
-  const DOSE_START_RE =
-    /(?:^|\s)(\b(?:dalam|dgn|dengan)\s+(?:ns|nacl|rl|d5%?|d10%?|aquadest|wfi)\b|\b\d+(?:[.,]\d+)?\s*(?:cc|ml)\s*(?:\/|per|tiap|setiap)\s*\d+\s*jam\b|(?:s\.?\s*)?\d+(?:[.,]\d+)?\s*(?:x|×|dd)\s*[\d.,/]+|\b(?:selama\s*\d+\s*(?:menit|mnt|jam)\s*)?(?:tiap|per|setiap|\/)\s*\d+\s*jam\b|\b\d+(?:\s*-\s*\d+)?\s*(?:tpm|gtt|cc\/jam|ml\/jam|tetes\/m(?:enit|nt)?)\b|\b\d+\s*kali\s*sehari\b|\bextra\b|\bbolus\b|\bkp\b|\bk\/p\b|\bprn\b)/i;
+  const INJEKSI_DRUG_HINTS_RE =
+    /\b(?:ceftriaxone|ceftriaxon|cefotaxime|ceftazidime|cefoperazone|meropenem|ampicillin\s*sulbactam|piperacillin|gentamicin|amikacin|vancomycin|ondansetron|ketorolac|ketorolak|metamizole|santagesik|norages|antrain|omz|omeprazole\s*40|pantoprazole\s*40|pantoprazol\s*40|esomezol|lasix|dexamethasone\s*5|methylprednisolone\s*125|kalnex|phytomenadione|vit\.?\s*k|novorapid|lantus|levemir|sansulin|apidra|ryzodeg|humalog|heparin|lovenox|enoxaparin|fondaparinux|arixtra|nicardipine|dobutamine|dopamine|norepinephrine|vascon|citicoline?\s*(?:250|500|1\s*g))\b/i;
+
+  const DOSE_UNIT_PART =
+    '(?:amp(?:ul)?|vial|fls|flabot|kolf|tab(?:let)?|kap(?:let|sul)?|caps?|gram|gr|g|mg|mcg|iu|unit|u|meq|mmol|ml|cc|tetes|drops?|sachet|sac|bks|puyer|cth|sdm|resp(?:ule)?|puff|supp(?:o)?|btl|botol|strip)';
+
+  const DOSE_START_RE = new RegExp(
+    '(?:' +
+      '\\s+\\bloading\\b(?:\\s+dose)?(?=\\s+\\d|\\s*[:=-]|\\s|$)' +
+      '|(?:^|\\s)(' +
+        '\\b(?:dalam|dgn|dengan)\\s+(?:ns|nacl|rl|d5%?|d10%?|aquadest|wfi)\\b' +
+        '|\\b\\d+(?:[.,/]\\d+)?\\s*' + DOSE_UNIT_PART + '\\b\\s*(?:' +
+          '(?:\\/|\\s+(?:per|tiap|setiap)\\s+)\\s*\\d+\\s*jam\\b' +
+          '|\\s+(?:dalam|dgn|dengan|via)\\s+(?:ns|nacl|rl|d5%?|d10%?|aquadest|wfi)\\b' +
+          '|(?:\\s*\\/?\\s*(?:iv|i\\.v\\.?|im|i\\.m\\.?|sc|s\\.c\\.?|po|p\\.o\\.?|oral))?\\s*(?:\\(\\s*)?(?:extra|ekstra|bolus|k\\/p|kp|prn|stat|cito|bila|jika|pelan|habis\\s*dalam|selama|mulai|lanjut)\\b' +
+        ')' +
+        '|(?:\\bs\\.?\\s*)?\\b\\d+(?:[.,]\\d+)?\\s*(?:x|×|dd)\\s*[\\d.,/]+' +
+        '|\\b(?:selama\\s*\\d+\\s*(?:menit|mnt|jam)\\s*)?(?:tiap|per|setiap)\\s*\\d+\\s*jam\\b' +
+        '|\\/\\s*\\d+\\s*jam\\b' +
+        '|\\b\\d+(?:\\s*-\\s*\\d+)?\\s*(?:tpm|tp|gtt|cc\\/jam|ml\\/jam|tetes\\/m(?:enit|nt)?)\\b' +
+        '|\\b\\d+\\s*kali\\s*sehari\\b' +
+        '|(?:\\(\\s*)?\\b(?:extra|ekstra|bolus|k\\/p|kp|prn|stat|cito)\\b' +
+      ')' +
+    ')',
+    'i'
+  );
 
   // Pola akhir 1 regimen obat untuk memisahkan daftar obat yang tergabung dalam 1 baris tanpa Enter
   const REGIMEN_END_RE = new RegExp(
     '(?:' +
-      '(?:\\b\\d+(?:[.,]\\d+)?\\s*(?:cc|ml|menit|mnt|mg|gr|g|amp|vial|fls|kolf)\\s*)?(?:\\/\\s*|\\b(?:per|tiap|setiap)\\s+)\\d+\\s*jam\\b' +
+      '(?:\\b\\d+(?:[.,]\\d+)?\\s*' + DOSE_UNIT_PART + '\\s*)?(?:\\/\\s*|\\b(?:per|tiap|setiap)\\s+)\\d+\\s*jam\\b' +
       '|' +
-      '\\b\\d+(?:\\s*-\\s*\\d+)?\\s*(?:tpm|gtt(?:\\/m(?:enit|nt)?)?|cc\\/jam|ml\\/jam|tetes\\/m(?:enit|nt)?)\\b' +
+      '\\b\\d+(?:\\s*-\\s*\\d+)?\\s*(?:tpm|tp|gtt(?:\\/m(?:enit|nt)?)?|cc\\/jam|ml\\/jam|tetes\\/m(?:enit|nt)?)\\b' +
       '|' +
-      '(?:\\bs\\.?\\s*)?\\b\\d+(?:[.,]\\d+)?\\s*(?:[x×]|dd)\\s*\\d+(?:[.,/]\\d+)?(?:\\s*(?:mg|gr|gram|g|mcg|iu|unit|ml|cc|tab(?:let)?|kap(?:let|sul)?|caps?|amp(?:ul)?|vial|fls|kolf|sachet|sac|bks|puyer|tetes|drops?|cth|sdm|resp(?:ule)?|puff|supp(?:o)?)\\b)?' +
+      '(?:\\bs\\.?\\s*)?\\b\\d+(?:[.,]\\d+)?\\s*(?:[x×]|dd)\\s*\\d+(?:[.,/]\\d+)?(?:\\s*' + DOSE_UNIT_PART + '\\b)?' +
     ')' +
     '(?:' +
-      '\\s+(?:dalam|dgn|dengan|via)\\s+(?:ns|nacl|rl|d5%?|d10%?|aquadest|wfi)(?:\\s*0[.,]9%?)?(?:\\s*\\d+\\s*(?:cc|ml))?(?:\\s*(?:selama|habis\\s*dalam)\\s*\\d+\\s*(?:menit|mnt|jam))?(?:\\s*(?:\\/\\s*|(?:per|tiap|setiap)\\s+)\\d+\\s*jam)?' +
+      '\\s*\\/\\s*(?:iv|i\\.v\\.?|im|i\\.m\\.?|sc|s\\.c\\.?|po|p\\.o\\.?|oral|sl|sublingual)\\b' +
+      '|\\s+(?:dalam|dgn|dengan|via)\\s+(?:ns|nacl|rl|d5%?|d10%?|aquadest|wfi)(?:\\s*0[.,]9%?)?(?:\\s*\\d+\\s*(?:cc|ml))?(?:\\s*(?:selama|habis\\s*dalam)\\s*\\d+\\s*(?:menit|mnt|jam))?(?:\\s*(?:\\/\\s*|(?:per|tiap|setiap)\\s+)\\d+\\s*jam)?' +
       '|\\s+(?:iv|i\\.v\\.?|im|i\\.m\\.?|sc|s\\.c\\.?|sl|sublingual|bolus|extra|ekstra)\\b' +
       '|\\s+(?:po|p\\.o\\.?|oral)\\b(?=$|\\s*(?:[,;\'"]|(?:k\\/p|kp|prn|bila|jika|pagi|siang|sore|malam|ac|pc|dc|hs|ivfd|infus|injeksi|inj\\.?|drip)\\b))' +
       '|\\s+(?:pagi|siang|sore|malam|ac|pc|dc|hs|prn|k\\/p|kp)\\b(?:\\s+(?:nyeri|demam|panas|mual|muntah|sesak|kejang|pusing|gelisah|batuk|gatal))?' +
@@ -3398,16 +3425,89 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
     'gi'
   );
 
+  const TRAILING_MODIFIER_RE =
+    /^(?:[\/()]|(?:mulai|lanjut(?:kan)?|dilanjut(?:kan)?|besok|nanti|hari|sekarang|jam|selama|habis|dalam|dgn|dengan|via|per|bila|jika|kalau|apabila|k\/p|kp|prn|extra|ekstra|pagi|siang|sore|malam|ac|pc|dc|hs|sebelum|sesudah|setelah|saat|tunda|stop|pelan|bolus|iv|i\.v\.?|im|i\.m\.?|sc|s\.c\.?|po|p\.o\.?|oral|sl|sublingual|skin|tetes|maks|max|sampai|hingga|s\/d|sd|selang|tiap|setiap|untuk|utk|kecuali|tanpa|atau|stat|cito|habiskan)\b)/i;
+
+  const HAS_ANOTHER_MED_RE =
+    /\b(?:ivfd|infus|inf\.?|drip|inj\.?|injeksi|syringe\s*pump|tpm|tp|gtt|loading|bolus|extra|ekstra|amp(?:ul)?|vial|fls|kolf|tab(?:let)?|kap(?:let|sul)?|caps?|syr(?:up)?|sirup|nebu(?:le)?)\b|\d+(?:[.,]\d+)?\s*(?:x|×|dd)\s*[\d.,/]+|(?:\/|\b(?:per|tiap|setiap)\s+)\s*\d+\s*jam\b/i;
+
+  const ISTIMEWA_START_RE =
+    /^(?:(?:jam\s*)?\d{1,2}[.:]\d{2}\s+)?(?:konsul(?:tasi)?|raber|rawat\s*bersama|cek\b|periksa\b|lab(?:oratorium)?\b|foto\b|rontgen\b|ro\.?\s+(?:thorax|toraks|abdomen|extremitas|kepala|pelvis|bno)|ct[\s-]*scan\b|mri\b|usg\b|ekg\b|ecg\b|echo(?:cardiografi|kardiografi)?\b|endoskopi\b|kolonoskopi\b|spirometri\b|kultur\b|puasa\b|di[ei]t\b|pasang\b|aff\b|lepas\b|cabut\b|ganti\s*balutan\b|rawat\s*luka\b|gv\b|o2\b|oksigen\b|nasal\s*kanul\b|nrm\b|head\s*up\b|posisi\b|tirah\s*baring\b|bed\s*rest\b|bedrest\b|mobilisasi\b|obs(?:ervasi)?\b|monitor(?:ing)?\b|balance\s*cairan\b|ukur\s*(?:urine|urin|bc|produksi)\b|ttv\b|gcs\b|transfusi\b|crossmatch\b|rencana\b|pro\s+(?:op|operasi|hd|endoskopi|tindakan|tcm|ct|usg|mri)\b|jadwal\b|hemodialis[ae]\b|rujuk\b|blpl\b|boleh\s*pulang\b|kontrol\s*poli\b|edukasi\b|informed\s*consent\b|fisioterapi\b|lapor\s*(?:dpjp|dokter|bila|jika)\b|tunda\b|stop\b|evaluasi\b|persiapan\s*(?:op|operasi|tindakan|pulang)\b)/i;
+
+  const ADVICE_HEADER_ONLY_RE =
+    /^(?:(?:advice|advis|adv\.?)\b(?:\s+(?:dari\s+)?)?(?:(?:dr\.?|dokter|prof\.?|dpjp|konsulen|spesialis|sp\.?[a-z.]*)\b.*|.*)|(?:terapi|instruksi|order|saran|rekomendasi|acc|visite|follow\s*up|jawaban\s*konsul)\s+(?:dari\s+)?(?:dr\.|dr\s+|dokter\s+|prof\.?\s+|dpjp\b|konsulen\b).*|(?:dpjp|konsulen)\s*[:=-]\s*(?:dr\.|dr\s+|dokter\s+|prof\.?\s+)?.*|(?:dr\.|dr\s+|dokter\s+|prof\.?\s+)[a-z][a-z .,'()/-]{1,60})$/i;
+
   function cleanMedFragment(s) {
     return cleanStr(s).replace(/^[\s,;'"•\-*–—]+|[\s,;'"•\-*–—]+$/g, '').trim();
+  }
+
+  function stripDiluentForClassify(rawLine) {
+    return String(rawLine || '').replace(
+      /\b(?:dalam|dgn|dengan|via)\s+(?:ns|nacl|rl|d5%?|d10%?|aquadest|wfi)(?:\s*0[.,]9%?)?(?:\s*\d+\s*(?:cc|ml))?/gi,
+      ''
+    );
+  }
+
+  function parseAdviceLine(rawLine) {
+    const cleaned = cleanMedFragment(rawLine).replace(/^(?:\d+[.)](?!\d)\s*|[-*•–—]\s*)+/, '').trim();
+    if (!cleaned) return { ignored: true, text: '' };
+
+    // Cek jika berbentuk "Advice dr. Ari Sp.N : <isi terapi>" -> ambil bagian setelah ":"
+    const withColon = cleaned.match(
+      /^(?:(?:advice|advis|adv\.?|terapi(?:\s+dari)?|instruksi(?:\s+dari)?|order(?:\s+dari)?|saran(?:\s+dari)?|rekomendasi(?:\s+dari)?|acc(?:\s+dari)?|visite|follow\s*up|jawaban\s*konsul(?:\s+dari)?)\s+)?(?:(?:dr\.|dr\s+|dokter\s+|prof\.?\s+|dpjp\b|konsulen\b)[^:\n]*|advice|advis|adv\.?)\s*:\s*(.+)$/i
+    );
+    if (withColon) {
+      const afterColon = cleanMedFragment(withColon[1]);
+      if (!afterColon || /^(?:dr\.|dr\s+|dokter\s+|prof\.?\s+|sp\.?[a-z.]*)/i.test(afterColon)) {
+        return { ignored: true, text: '' };
+      }
+      return { ignored: false, text: afterColon };
+    }
+
+    // Abaikan baris judul advis / nama dokter (mis. "Advice dr. Ari Sp.N", "Advis dr. Ari sp")
+    if (
+      !LEADING_INFUS_RE.test(cleaned) &&
+      !LEADING_INJEKSI_RE.test(cleaned) &&
+      !LEADING_ORAL_RE.test(cleaned) &&
+      !ISTIMEWA_START_RE.test(cleaned) &&
+      ADVICE_HEADER_ONLY_RE.test(cleaned)
+    ) {
+      return { ignored: true, text: '' };
+    }
+
+    return { ignored: false, text: cleaned };
+  }
+
+  function isIstimewaLine(rawLine, currentSection) {
+    const cleaned = cleanMedFragment(rawLine).replace(/^(?:\d+[.)](?!\d)\s*|[-*•–—]\s*)+/, '').trim();
+    if (!cleaned) return false;
+    if (LEADING_INFUS_RE.test(cleaned) || LEADING_INJEKSI_RE.test(cleaned) || LEADING_ORAL_RE.test(cleaned)) {
+      return false;
+    }
+    if (ISTIMEWA_START_RE.test(cleaned)) return true;
+    if (currentSection === 'ISTIMEWA' && !DOSE_START_RE.test(cleaned) && !INFUS_RE.test(cleaned)) {
+      return true;
+    }
+    return false;
+  }
+
+  function extractIstimewaEntry(rawLine) {
+    let text = cleanMedFragment(rawLine).replace(/^(?:\d+[.)](?!\d)\s*|[-*•–—]\s*)+/, '').trim();
+    let jam = '';
+    const mJam = text.match(/^(?:jam\s*)?(\d{1,2}[.:]\d{2})\s*[-–—:]?\s+(.+)$/i);
+    if (mJam) {
+      jam = mJam[1].replace(':', '.');
+      text = cleanStr(mJam[2]);
+    }
+    return { group: 'ISTIMEWA', nama: text, dosis: '', jam };
   }
 
   function splitInlineMedsLine(line) {
     if (!line || line.includes('\t')) return [line];
 
-    // 1. Pisah pada ";" atau ", " yang diikuti awal obat baru (bukan koma desimal atau modifier ekor)
+    // 1. Pisah pada ";" atau ", " yang diikuti awal obat baru (bukan koma desimal, gelar Sp., atau modifier ekor)
     const commaSafe = line.replace(
-      /,\s+(?!(?:k\/p|kp|prn|bila|jika|pagi|siang|sore|malam|ac|pc|dc|hs|iv|im|sc|po|oral|selama|dalam|dgn|dengan)\b)/gi,
+      /,\s+(?!(?:k\/p|kp|prn|bila|jika|kalau|mulai|lanjut|dilanjut|besok|nanti|pagi|siang|sore|malam|ac|pc|dc|hs|iv|im|sc|po|oral|selama|habis|dalam|dgn|dengan|extra|ekstra|sp\.?)\b)/gi,
       '; '
     );
     const coarseParts = commaSafe.split(';').map(cleanMedFragment).filter(Boolean);
@@ -3420,8 +3520,13 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       while ((m = REGIMEN_END_RE.exec(part)) !== null) {
         const endIdx = m.index + m[0].length;
         const remainder = part.slice(endIdx).trim();
-        // Potong hanya jika masih ada nama obat berikutnya setelah akhir regimen
-        if (remainder && /[a-zA-Z]{2,}/.test(remainder)) {
+        // Potong hanya jika sisa teks benar-benar obat baru, BUKAN modifier dosis ("mulai besok pagi", "/iv", "lanjut 1x1", dll.)
+        if (
+          remainder &&
+          /[a-zA-Z]{2,}/.test(remainder) &&
+          !TRAILING_MODIFIER_RE.test(remainder) &&
+          HAS_ANOTHER_MED_RE.test(remainder)
+        ) {
           const piece = cleanMedFragment(part.slice(lastCut, endIdx));
           if (piece) afterRegimen.push(piece);
           lastCut = endIdx;
@@ -3473,11 +3578,17 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
   }
 
   function classifyMedGroup(rawLine, sectionHint) {
-    if (INFUS_RE.test(rawLine)) return 'INFUS';
-    if (ORAL_EXPLICIT_RE.test(rawLine) && !INJEKSI_EXPLICIT_RE.test(rawLine)) return 'ORAL';
-    if (INJEKSI_EXPLICIT_RE.test(rawLine)) return 'INJEKSI';
-    if (sectionHint) return sectionHint;
-    if (INJEKSI_DRUG_HINTS_RE.test(rawLine) && !ORAL_EXPLICIT_RE.test(rawLine)) return 'INJEKSI';
+    const cleaned = cleanMedFragment(rawLine).replace(/^(?:\d+[.)](?!\d)\s*|[-*•–—]\s*|r\/\s*)+/i, '').trim();
+    if (LEADING_INFUS_RE.test(cleaned)) return 'INFUS';
+    if (LEADING_INJEKSI_RE.test(cleaned)) return 'INJEKSI';
+    if (LEADING_ORAL_RE.test(cleaned)) return 'ORAL';
+
+    const withoutDiluent = stripDiluentForClassify(cleaned);
+    if (INFUS_RE.test(withoutDiluent)) return 'INFUS';
+    if (ORAL_EXPLICIT_RE.test(cleaned) && !INJEKSI_EXPLICIT_RE.test(cleaned)) return 'ORAL';
+    if (INJEKSI_EXPLICIT_RE.test(cleaned)) return 'INJEKSI';
+    if (sectionHint && sectionHint !== 'ISTIMEWA') return sectionHint;
+    if (INJEKSI_DRUG_HINTS_RE.test(cleaned) && !ORAL_EXPLICIT_RE.test(cleaned)) return 'INJEKSI';
     return 'ORAL';
   }
 
@@ -3489,7 +3600,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         .map(cleanStr)
         .filter((c) => c && !/^\d{1,2}$/.test(c) && !/^(?:aktif|selesai|verifikasi|stop)$/i.test(c));
       if (cols.length >= 2) {
-        const nama = cols[0].replace(/^(?:r\/|inj\.?|ivfd|infus|inf\.?|po\.?|oral|tab\.?)\s+/i, '').trim();
+        const nama = cols[0].replace(/^(?:r\/|inj\.?|injeksi|ivfd|infus|inf\.?|po\.?|p\.o\.?|oral|tab\.?)\s+/i, '').trim();
         const dosis = normalizeSigna(cols.slice(1).join(' '));
         return { nama: nama || cols[0], dosis };
       }
@@ -3497,22 +3608,18 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 
     // Bersihkan awalan nomor/bullet/R/ dan tanda kutip liar
     let cleaned = cleanMedFragment(line)
-      .replace(/^(?:\d+[.)]\s*|[-*•–—]\s*|r\/\s*)+/i, '')
+      .replace(/^(?:\d+[.)](?!\d)\s*|[-*•–—]\s*|r\/\s*)+/i, '')
       .trim();
 
-    // Cek posisi awal dosis/frekuensi/laju tetes/pengenceran
+    // Cek posisi awal dosis/frekuensi/laju tetes/loading/pengenceran
     const mDose = cleaned.match(DOSE_START_RE);
     if (mDose && typeof mDose.index === 'number') {
       const idx = mDose.index + (mDose[0].startsWith(' ') ? 1 : 0);
       let nama = cleaned.slice(0, idx).replace(/[:;\-,]+$/, '').trim();
       let dosis = normalizeSigna(cleaned.slice(idx));
 
-      // Rapikan awalan tipe pada nama ("Inj. Ceftriaxone" -> "Ceftriaxone", "INFUS NACL 0.9%" -> "NACL 0.9%", "INJEKSI OMZ" -> "OMZ", pertahankan "DRIP ...")
-      const hadInjShort = /^inj\.?\s+/i.test(nama);
+      // Rapikan awalan tipe pada nama ("Inj. Citicolin" -> "Citicolin", "IVFD NS" -> "NS", pertahankan "Drip ...")
       nama = nama.replace(/^(?:ivfd|infus|inf\.?|injeksi|inj\.?|po\.?|p\.o\.?|oral)\s+/i, '').trim();
-      if (hadInjShort && !/\b(?:iv|im|sc)\b/i.test(dosis)) {
-        dosis = (dosis ? dosis + ' IV' : 'IV').trim();
-      }
       if (nama) return { nama, dosis };
     }
 
@@ -3529,9 +3636,10 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
     };
   }
 
-  function parseMedsText(rawText) {
-    const meds = [];
-    if (!rawText || !String(rawText).trim()) return meds;
+  function parseMedsDetailed(rawText) {
+    const items = [];
+    const ignored = [];
+    if (!rawText || !String(rawText).trim()) return { items, ignored };
 
     const rawLines = String(rawText)
       .replace(/\r\n/g, '\n')
@@ -3545,7 +3653,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
     let currentSection = '';
     const mergedLines = [];
 
-    // Gabungkan baris aturan pakai terpisah, lalu pecah baris panjang yang memuat banyak obat sekaligus
+    // Gabungkan baris aturan pakai terpisah, abaikan baris advis dokter, dan deteksi Hal Istimewa
     for (const line of rawLines) {
       if (HEADER_ONLY_RE.test(line)) continue;
       if (/^no\s+nama\s*obat/i.test(line) || /^nama\s*obat\s+dosis/i.test(line)) continue;
@@ -3563,18 +3671,39 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         mergedLines.push({ section: 'ORAL' });
         continue;
       }
+      if (/^(?:hal(?:[\s-]+hal)?\s*istimewa|istimewa|catatan\s*(?:khusus|keperawatan)?|instruksi\s*(?:khusus|lain)?|penunjang|planning\s*lain)\s*[:=-]?$/i.test(line)) {
+        mergedLines.push({ section: 'ISTIMEWA' });
+        continue;
+      }
 
-      // Cek apakah baris ini hanya dosis/signa lanjutan dari baris sebelumnya
+      // Cek & abaikan baris advis dokter (mis. "Advice dr. Ari Sp.N", "Advis dr. Ari sp")
+      const adv = parseAdviceLine(line);
+      if (adv.ignored) {
+        if (cleanStr(line)) ignored.push(cleanStr(line));
+        continue;
+      }
+      const activeLine = adv.text;
+
+      // Cek apakah baris ini instruksi non-obat -> Hal-Hal Istimewa (jangan dipecah per koma)
+      const activeSection = mergedLines.reduce((acc, e) => (e.section ? e.section : acc), '');
+      if (isIstimewaLine(activeLine, activeSection)) {
+        mergedLines.push({ istimewa: true, text: activeLine });
+        continue;
+      }
+
+      // Cek apakah baris ini hanya dosis/signa lanjutan dari baris obat sebelumnya
+      const prevEntry = mergedLines[mergedLines.length - 1];
       const isDoseContinuation =
         mergedLines.length > 0 &&
-        !mergedLines[mergedLines.length - 1].section &&
-        !mergedLines[mergedLines.length - 1].text.includes('\t') &&
-        /^(?:s\.?\s*\d+\s*dd|\d+\s*[x×]\s*[\d.,/]|(?:tiap|per|selama|dalam)\s+\w+|\d+\s*(?:tpm|gtt|cc\/|ml\/)|(?:iv|im|sc|po|oral)\b)/i.test(line);
+        !prevEntry.section &&
+        !prevEntry.istimewa &&
+        !prevEntry.text.includes('\t') &&
+        /^(?:s\.?\s*\d+\s*dd|\d+\s*[x×]\s*[\d.,/]|(?:tiap|per|selama|dalam|mulai|lanjut)\s+\w+|\d+\s*(?:tpm|tp|gtt|cc\/|ml\/)|(?:iv|im|sc|po|oral)\b)/i.test(activeLine);
 
       if (isDoseContinuation) {
-        mergedLines[mergedLines.length - 1].text += ' ' + line;
+        prevEntry.text += ' ' + activeLine;
       } else {
-        const pieces = splitInlineMedsLine(line);
+        const pieces = splitInlineMedsLine(activeLine);
         for (const seg of pieces) {
           if (seg) mergedLines.push({ text: seg });
         }
@@ -3586,19 +3715,34 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         currentSection = entry.section;
         continue;
       }
+      if (entry.istimewa) {
+        const ist = extractIstimewaEntry(entry.text);
+        if (ist.nama) items.push(ist);
+        continue;
+      }
       const line = entry.text;
       // Lewati baris label non-obat seperti "Plan:", "P:", "Terapi:"
       const stripped = line.replace(/^(?:p|plan|terapi(?:\s*obat)?|instruksi(?:\s*obat)?|resep|obat)\s*[:=-]\s*/i, '').trim();
       if (!stripped) continue;
 
+      if (isIstimewaLine(stripped, currentSection)) {
+        const ist = extractIstimewaEntry(stripped);
+        if (ist.nama) items.push(ist);
+        continue;
+      }
+
       const group = classifyMedGroup(stripped, currentSection);
       const { nama, dosis } = splitMedNameAndDose(stripped);
       if (!nama) continue;
 
-      meds.push({ group, nama, dosis });
+      items.push({ group, nama, dosis, jam: '' });
     }
 
-    return meds;
+    return { items, ignored };
+  }
+
+  function parseMedsText(rawText) {
+    return parseMedsDetailed(rawText).items;
   }
 
   // =========================================================================
@@ -3620,7 +3764,11 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         dxLines.push(l);
         continue;
       }
-      if (/^(?:obat|terapi|resep|plan\b|p\s*:|infus|ivfd|injeksi|inj\.?|oral|po\b|r\/)/i.test(l) || DOSE_START_RE.test(l)) {
+      if (
+        /^(?:obat|terapi|resep|plan\b|p\s*:|infus|ivfd|drip\b|injeksi|inj\.?|oral|po\b|r\/|advice\b|advis\b|adv\.?\s+)/i.test(l) ||
+        DOSE_START_RE.test(l) ||
+        (bucket === 'dx' && ISTIMEWA_START_RE.test(l))
+      ) {
         bucket = 'med';
         medLines.push(l);
         continue;
@@ -3734,13 +3882,28 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       }
     }
 
-    // Daftar Obat (INFUS, INJEKSI, ORAL)
+    // Daftar Obat (INFUS, INJEKSI, ORAL) & Hal-Hal Istimewa
     const meds = Array.isArray(payload.meds) ? payload.meds : [];
-    const counts = { INFUS: 0, INJEKSI: 0, ORAL: 0 };
+    const counts = { INFUS: 0, INJEKSI: 0, ORAL: 0, ISTIMEWA: 0 };
+
+    const istItems = [];
+    if (Array.isArray(payload.istimewa)) {
+      for (const it of payload.istimewa) {
+        const ket = cleanStr(typeof it === 'string' ? it : (it && (it.ket || it.nama)));
+        const jam = cleanStr(typeof it === 'object' && it ? it.jam : '');
+        if (ket) istItems.push({ jam, ket });
+      }
+    }
 
     if (meds.length > 0) {
       const grouped = { INFUS: [], INJEKSI: [], ORAL: [] };
       for (const m of meds) {
+        if (m.group === 'ISTIMEWA') {
+          const ket = cleanStr([m.nama, m.dosis].filter(Boolean).join(' '));
+          const jam = cleanStr(m.jam || '');
+          if (ket) istItems.push({ jam, ket });
+          continue;
+        }
         const g = grouped[m.group] ? m.group : 'ORAL';
         if (cleanStr(m.nama)) grouped[g].push({ nama: cleanStr(m.nama), dosis: cleanStr(m.dosis) });
       }
@@ -3793,10 +3956,10 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           if (topInputs[0]) setInputVal(topInputs[0], item.nama);
           if (topInputs[1]) setInputVal(topInputs[1], item.dosis);
 
-          // Klik tombol ⚡ Auto-Jam untuk INJEKSI & ORAL (atau INFUS jika ada interval x / jam)
+          // Klik tombol ⚡ Auto-Jam jika dosis memiliki interval jadwal jelas (Nx / per N jam)
           if (autoJam && item.dosis) {
             const hasSchedule = /(\d+)\s*[x×]|(\d+)\s*jam/i.test(item.dosis);
-            if (group !== 'INFUS' || hasSchedule) {
+            if (hasSchedule) {
               const refreshedBoxes = container.querySelectorAll('.med-row-box');
               const autoBtn = refreshedBoxes[targetIdx]?.querySelector('.med-row-header .mini-btn:not(.del)');
               if (autoBtn) autoBtn.click();
@@ -3826,6 +3989,46 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       }
     }
 
+    // Hal-Hal Istimewa (Step 2 Form RMRI 05.00)
+    if (istItems.length > 0) {
+      const istContainer = document.getElementById('istimewa-list');
+      const addIstBtn = document.getElementById('btn-add-ist');
+      if (istContainer && addIstBtn) {
+        for (const item of istItems) {
+          let grids = [...istContainer.querySelectorAll('.ist-grid:not(.ist-lab)')];
+          const isDup = grids.some((g) => {
+            const ta = g.querySelector('textarea.ist-ket');
+            return ta && cleanStr(ta.value).toLowerCase() === item.ket.toLowerCase();
+          });
+          if (isDup) continue;
+
+          let targetIdx = grids.findIndex((g) => {
+            const inpJam = g.querySelector('input');
+            const ta = g.querySelector('textarea.ist-ket');
+            return ta && !ta.value.trim() && (!inpJam || !inpJam.value.trim());
+          });
+
+          if (targetIdx === -1) {
+            if (grids.length >= MAX_ISTIMEWA || addIstBtn.disabled) {
+              warnings.push(`Hal Istimewa penuh (maks ${MAX_ISTIMEWA} baris): "${item.ket}" tidak muat.`);
+              continue;
+            }
+            addIstBtn.click();
+            grids = [...istContainer.querySelectorAll('.ist-grid:not(.ist-lab)')];
+            targetIdx = grids.length - 1;
+          }
+
+          const grid = grids[targetIdx];
+          if (!grid) continue;
+          const inpJam = grid.querySelector('input');
+          const taKet = grid.querySelector('textarea.ist-ket');
+          if (inpJam && item.jam) setInputVal(inpJam, item.jam);
+          if (taKet) setInputVal(taKet, item.ket);
+          counts.ISTIMEWA++;
+        }
+      }
+    }
+
     const totalMeds = counts.INFUS + counts.INJEKSI + counts.ORAL;
     if (totalMeds > 0) {
       const parts = [];
@@ -3833,6 +4036,9 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       if (counts.INJEKSI) parts.push(`${counts.INJEKSI} Injeksi`);
       if (counts.ORAL) parts.push(`${counts.ORAL} Oral`);
       filled.push(`Obat (${parts.join(', ')})`);
+    }
+    if (counts.ISTIMEWA > 0) {
+      filled.push(`Hal Istimewa (${counts.ISTIMEWA})`);
     }
 
     if (typeof window.goStep === 'function') window.goStep(1);
@@ -3855,6 +4061,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 
     let activeSeqStep = 1; // 1 = Identitas, 2 = Diagnosis, 3 = Obat
     let parsedMeds = [];
+    let ignoredMedLines = [];
 
     const style = document.createElement('style');
     style.textContent = `
@@ -4037,6 +4244,23 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       .mf label { display: block; font-size: 10.5px; font-weight: 700; color: #64748b; margin-bottom: 2px; }
       .mf input, .mf select { padding: 6px 8px; font-size: 12.5px; border-radius: 7px; }
 
+      .med-summary { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+      .msum { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+      .msum.INFUS { background: #d6f1ea; color: #1d7a63; }
+      .msum.INJEKSI { background: #fde2e6; color: #c0364b; }
+      .msum.ORAL { background: #e1e9fc; color: #2f55d4; }
+      .msum.ISTIMEWA { background: #fff6cf; color: #8a5a00; }
+      .ignored-note {
+        margin-top: 6px;
+        font-size: 11.5px;
+        color: #64748b;
+        background: #f1f5f9;
+        border: 1px dashed #cbd5e1;
+        border-radius: 8px;
+        padding: 5px 8px;
+        line-height: 1.35;
+      }
+
       .med-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
       .med-item {
         border: 1px solid #dcebe9;
@@ -4047,14 +4271,15 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         flex-direction: column;
         gap: 5px;
       }
+      .med-item.is-ist { background: #fffdf0; border-color: #f0d36b; }
       .med-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-      .type-pills { display: flex; gap: 4px; }
+      .type-pills { display: flex; gap: 4px; flex-wrap: wrap; }
       .tp {
         border: 1px solid #cbd5e1;
         background: #fff;
         color: #475569;
         border-radius: 999px;
-        padding: 3px 8px;
+        padding: 3px 7px;
         font-size: 11px;
         font-weight: 700;
         cursor: pointer;
@@ -4062,11 +4287,13 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
       .tp.on-INFUS { background: #d6f1ea; color: #1d7a63; border-color: #2fae93; }
       .tp.on-INJEKSI { background: #fde2e6; color: #c0364b; border-color: #d9566c; }
       .tp.on-ORAL { background: #e1e9fc; color: #2f55d4; border-color: #4c74e0; }
+      .tp.on-ISTIMEWA { background: #fff6cf; color: #8a5a00; border-color: #e0c25a; }
       .del-x {
         border: none; background: #fee2e2; color: #b91c1c;
-        border-radius: 7px; width: 26px; height: 26px; font-weight: 800; cursor: pointer;
+        border-radius: 7px; width: 26px; height: 26px; font-weight: 800; cursor: pointer; flex-shrink: 0;
       }
-      .med-inputs { display: grid; grid-template-columns: 1.25fr 1fr; gap: 5px; }
+      .med-inputs { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 5px; }
+      .med-inputs.ist-mode { grid-template-columns: 0.48fr 1.52fr; }
       .med-inputs input { padding: 5px 7px; font-size: 12.5px; }
 
       .checks { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px; }
@@ -4199,15 +4426,17 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
             </div>
           </div>
 
-          <!-- LANGKAH 3: OBAT -->
+          <!-- LANGKAH 3: OBAT & HAL ISTIMEWA -->
           <div class="card" id="card3">
             <div class="card-head">
-              <span class="card-title">3. Terapi Obat (Infus / Injeksi / Oral)</span>
+              <span class="card-title">3. Terapi Obat &amp; Hal Istimewa</span>
               <div class="mini-acts">
                 <button class="mini teal" id="btnPaste3">📋 Paste</button>
               </div>
             </div>
-            <textarea id="txtMed" class="paste-box" placeholder="Tempel daftar obat dari NUHA / CPPT / WA (otomatis dipisah Infus, Injeksi, Oral)..."></textarea>
+            <textarea id="txtMed" class="paste-box" placeholder="Tempel daftar obat &amp; instruksi dari NUHA / CPPT / WA (otomatis dipisah Infus, Injeksi, Oral, &amp; Hal Istimewa)..."></textarea>
+            <div id="medSummary" class="med-summary" style="display:none;"></div>
+            <div id="medIgnoredNote" class="ignored-note" style="display:none;"></div>
             <div id="medPreviewList" class="med-list">
               <div class="empty-hint">Belum ada obat ditempel.</div>
             </div>
@@ -4265,15 +4494,50 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
 
     function renderMedPreview() {
       const listEl = $('medPreviewList');
+      const sumEl = $('medSummary');
+      const ignEl = $('medIgnoredNote');
+
+      if (ignEl) {
+        if (ignoredMedLines.length > 0) {
+          ignEl.style.display = 'block';
+          ignEl.textContent = 'Diabaikan otomatis: ' + ignoredMedLines.join(' · ');
+        } else {
+          ignEl.style.display = 'none';
+          ignEl.textContent = '';
+        }
+      }
+
       if (!parsedMeds.length) {
+        if (sumEl) { sumEl.style.display = 'none'; sumEl.innerHTML = ''; }
         listEl.innerHTML = '<div class="empty-hint">Belum ada obat ditempel.</div>';
         updateSeqUI();
         return;
       }
+
+      if (sumEl) {
+        const cnt = { INFUS: 0, INJEKSI: 0, ORAL: 0, ISTIMEWA: 0 };
+        parsedMeds.forEach((m) => { if (cnt[m.group] != null) cnt[m.group]++; });
+        const badges = [
+          ['INFUS', '💧 Infus'],
+          ['INJEKSI', '💉 Injeksi'],
+          ['ORAL', '💊 Oral'],
+          ['ISTIMEWA', '⭐ Istimewa'],
+        ].filter(([k]) => cnt[k] > 0);
+        sumEl.innerHTML = '';
+        badges.forEach(([k, lbl]) => {
+          const sp = document.createElement('span');
+          sp.className = 'msum ' + k;
+          sp.textContent = `${lbl}: ${cnt[k]}`;
+          sumEl.appendChild(sp);
+        });
+        sumEl.style.display = badges.length ? 'flex' : 'none';
+      }
+
       listEl.innerHTML = '';
       parsedMeds.forEach((m, idx) => {
+        const isIst = m.group === 'ISTIMEWA';
         const item = document.createElement('div');
-        item.className = 'med-item';
+        item.className = 'med-item' + (isIst ? ' is-ist' : '');
 
         const top = document.createElement('div');
         top.className = 'med-top';
@@ -4284,12 +4548,22 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
           ['INFUS', '💧 Infus'],
           ['INJEKSI', '💉 Injeksi'],
           ['ORAL', '💊 Oral'],
+          ['ISTIMEWA', '⭐ Istimewa'],
         ].forEach(([g, lbl]) => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'tp' + (m.group === g ? ' on-' + g : '');
           b.textContent = lbl;
           b.addEventListener('click', () => {
+            const prev = parsedMeds[idx].group;
+            if (prev !== 'ISTIMEWA' && g === 'ISTIMEWA') {
+              parsedMeds[idx].nama = cleanStr([parsedMeds[idx].nama, parsedMeds[idx].dosis].filter(Boolean).join(' '));
+              parsedMeds[idx].dosis = '';
+            } else if (prev === 'ISTIMEWA' && g !== 'ISTIMEWA' && !parsedMeds[idx].dosis) {
+              const sp = splitMedNameAndDose(parsedMeds[idx].nama);
+              parsedMeds[idx].nama = sp.nama;
+              parsedMeds[idx].dosis = sp.dosis;
+            }
             parsedMeds[idx].group = g;
             renderMedPreview();
           });
@@ -4308,21 +4582,38 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         top.append(pills, del);
 
         const inputs = document.createElement('div');
-        inputs.className = 'med-inputs';
+        inputs.className = 'med-inputs' + (isIst ? ' ist-mode' : '');
 
-        const inNama = document.createElement('input');
-        inNama.type = 'text';
-        inNama.placeholder = 'Nama obat';
-        inNama.value = m.nama;
-        inNama.addEventListener('input', (e) => { parsedMeds[idx].nama = e.target.value; });
+        if (isIst) {
+          const inJam = document.createElement('input');
+          inJam.type = 'text';
+          inJam.placeholder = 'Jam (ops.)';
+          inJam.value = m.jam || '';
+          inJam.addEventListener('input', (e) => { parsedMeds[idx].jam = e.target.value; });
 
-        const inDosis = document.createElement('input');
-        inDosis.type = 'text';
-        inDosis.placeholder = 'Dosis & interval';
-        inDosis.value = m.dosis;
-        inDosis.addEventListener('input', (e) => { parsedMeds[idx].dosis = e.target.value; });
+          const inKet = document.createElement('input');
+          inKet.type = 'text';
+          inKet.placeholder = 'Hal-hal istimewa';
+          inKet.value = m.nama;
+          inKet.addEventListener('input', (e) => { parsedMeds[idx].nama = e.target.value; });
 
-        inputs.append(inNama, inDosis);
+          inputs.append(inJam, inKet);
+        } else {
+          const inNama = document.createElement('input');
+          inNama.type = 'text';
+          inNama.placeholder = 'Nama obat';
+          inNama.value = m.nama;
+          inNama.addEventListener('input', (e) => { parsedMeds[idx].nama = e.target.value; });
+
+          const inDosis = document.createElement('input');
+          inDosis.type = 'text';
+          inDosis.placeholder = 'Dosis & interval';
+          inDosis.value = m.dosis;
+          inDosis.addEventListener('input', (e) => { parsedMeds[idx].dosis = e.target.value; });
+
+          inputs.append(inNama, inDosis);
+        }
+
         item.append(top, inputs);
         listEl.appendChild(item);
       });
@@ -4349,7 +4640,9 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
     }
 
     function handleStep3Parse() {
-      parsedMeds = parseMedsText($('txtMed').value);
+      const detailed = parseMedsDetailed($('txtMed').value);
+      parsedMeds = detailed.items;
+      ignoredMedLines = detailed.ignored;
       renderMedPreview();
     }
 
@@ -4394,6 +4687,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
         if (el) el.value = '';
       });
       parsedMeds = [];
+      ignoredMedLines = [];
       renderMedPreview();
       activeSeqStep = 1;
       updateSeqUI();
@@ -4508,6 +4802,7 @@ body.measuring .workspace{display:flex!important;position:absolute!important;lef
     parseIdentityText,
     parseDiagnosisText,
     parseMedsText,
+    parseMedsDetailed,
     splitAllInOneText,
     applyParsedToRmriForm,
     mountAutoPasteUI,
